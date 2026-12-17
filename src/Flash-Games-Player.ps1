@@ -1143,6 +1143,7 @@ Ruffle runs each game in its own window. Its menu bar (unless you hide it in Set
 WHERE TO GET GAMES
 No games yet? The Flashpoint Archive (https://flashpointarchive.org) is a free, volunteer-run archive of old web games, with many thousands of Flash games.
 Import from the Flashpoint Archive (in Add..., or on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
+To save imported games somewhere else, use Settings > Games from the Flashpoint Archive (or Change... in the import window); Open shows the folder and the cross goes back to Documents\Flash Games. When you change it you're asked whether to move the games already imported: each game's folder moves as it is and the library follows. Games you added from your own folders are never moved.
 Imported games are played from their old web address, as on the Flashpoint launcher: while one plays, this app hands Ruffle the game's files from its folder, so games that check which site they're on still start. Some games get the rest of their files from the archive the first time you play them (be online then); they're kept in the game's folder for next time. Keep this app open while a Flashpoint game plays. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
 The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. Find games... (in Add...) opens the archive's website; From: Flashpoint Archive in a game's details opens its page there.
 THE LIBRARY
@@ -2053,7 +2054,7 @@ STYLES
                         if ($i.Platform -and $i.Platform -notmatch '\bFlash\b') { & $s.Fail "Not a Flash game ($($i.Platform))"; return }
                         $rel = Get-LaunchPath $i.Launch
                         if (-not $rel -or $rel -notmatch '\.swf$') { & $s.Fail "Can't be imported: it doesn't start from a .swf file"; return }
-                        $dir = Get-ImportDir
+                        $dir = [IO.Path]::GetFullPath((Get-ImportDir))
                         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
                         $name = Get-SafeName $(if ($i.Title) { $i.Title } else { $s.Item.Title })
                         $target = Join-Path $dir $name
@@ -2120,7 +2121,7 @@ STYLES
             $dlg = New-Object HomeTools.FolderDialog
             $dlg.Description = 'Where should imported games go?'
             $dlg.SelectedPath = Get-ImportDir
-            if ($dlg.ShowDialog($script:Fp.Window) -eq 'OK') { $script:Settings.ImportDir = $dlg.SelectedPath; Save-AppSetting; $script:Fp.Ui.FpDir.Text = $dlg.SelectedPath }
+            if ($dlg.ShowDialog($script:Fp.Window) -eq 'OK') { $old = Get-ImportDir; $script:Settings.ImportDir = $dlg.SelectedPath; Save-AppSetting; $script:Fp.Ui.FpDir.Text = $dlg.SelectedPath; $m = Move-ImportedGame $old $dlg.SelectedPath $script:Fp.Window; if ($m) { & $script:Fp.Status $m 'Good' } }
         })
     $u.FpImport.Add_Click({
             $s = $script:Fp
@@ -2164,8 +2165,50 @@ STYLES
 # ---------------------------------------------------------------------------
 #  Settings: games folders (straight away), Ruffle, playing options and the look (on Save)
 # ---------------------------------------------------------------------------
-function Show-Settings {
-    $x = @'
+function Move-ImportedGame([string]$From, [string]$To, [Windows.Window]$Owner) {
+    <# Offers to move the games already imported from the Flashpoint Archive into the new import folder.
+       Only Flashpoint games inside the old folder; games you added from your own folders are never moved. Returns a message. #>
+    if (-not $From -or -not $To) { return '' }
+    $from = [IO.Path]::GetFullPath($From).TrimEnd('\'); $to = [IO.Path]::GetFullPath($To).TrimEnd('\')
+    if ($from -eq $to) { return '' }
+    $groups = @{}
+    foreach ($g in $script:Games) {
+        if (-not $g.FlashpointId) { continue }
+        try { $full = [IO.Path]::GetFullPath($g.Path) } catch { continue }
+        if (-not $full.StartsWith("$from\", [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $g.Path = $full
+        $top = $full.Substring($from.Length + 1).Split('\')[0]
+        if (-not $groups.ContainsKey($top)) { $groups[$top] = New-Object Collections.ArrayList }
+        [void]$groups[$top].Add($g)
+    }
+    if (-not $groups.Count) { return '' }
+    $n = ($groups.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum
+    if (-not (Show-AppMessage -Owner $Owner -Text "Move the $(Format-Count $n 'game') already imported to the new folder?`n`nFrom: $from`nTo: $to`n`nIf you don't, they stay where they are and still play." -YesText 'Move them' -NoText 'Leave them')) { return '' }
+    Stop-GameServer
+    if ($script:Servers.Count) { return 'Games weren''t moved: close the game that''s playing first, then change the folder again.' }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $moved = 0; $bad = New-Object Collections.ArrayList
+    if (-not (Test-Path -LiteralPath $to)) { New-Item -ItemType Directory -Path $to -Force | Out-Null }
+    foreach ($top in $groups.Keys) {
+        $src = Join-Path $from $top; $dst = Join-Path $to $top
+        if (Test-Path -LiteralPath $dst) { [void]$bad.Add("$top (there's already a folder with that name)"); continue }
+        try {
+            [Microsoft.VisualBasic.FileIO.FileSystem]::MoveDirectory($src, $dst)   # also works between drives
+            foreach ($g in $groups[$top]) { $g.Path = $dst + $g.Path.Substring($src.Length); $moved++ }
+            Write-AppLog "Moved imported games folder $src to $dst"
+        } catch {
+            [void]$bad.Add("$top ($($_.Exception.Message))")
+            Write-AppLog "Move $src to $dst failed: $($_.Exception.Message)"
+        }
+    }
+    Save-Library
+    Update-View
+    $msg = "Moved $(Format-Count $moved 'game')."
+    if ($bad.Count) { [void](Show-AppMessage -Owner $Owner -Text "These couldn't be moved and are still in the old folder (they still play):`n`n$($bad -join "`n")") ; $msg += " $($bad.Count) couldn't be moved." }
+    return $msg
+}
+
+function Show-Settings {    $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="1040" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         FontFamily="Segoe UI" FontSize="14" Background="{Card}" Foreground="{Ink}">
@@ -2200,6 +2243,16 @@ STYLES
         </DockPanel>
         <TextBlock x:Name="SetRuffleHint" Text="Empty: the app's own copy, or one it finds on this PC." Foreground="{Soft}" FontSize="12" Margin="0,4,0,0"/>
         <Button x:Name="SetGetRuffle" Content="Get or update Ruffle..." Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+        <TextBlock Text="Games from the Flashpoint Archive" Style="{StaticResource Section}"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{Soft}" FontSize="13">Games you import are saved here, each in its own folder. Change it, press Save, and you're asked whether to move the games already imported.</TextBlock>
+        <DockPanel Margin="0,10,0,0">
+          <Button x:Name="SetImportOpen" DockPanel.Dock="Right" Content="Open" Style="{StaticResource Small}" Margin="8,0,0,0" ToolTip="Open this folder"/>
+          <Button x:Name="SetImportChange" DockPanel.Dock="Right" Content="Change..." Style="{StaticResource Small}" Margin="8,0,0,0"/>
+          <Button x:Name="SetImportReset" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="8,0,0,0" ToolTip="Go back to Documents\Flash Games" Padding="8,4">
+            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+          </Button>
+          <TextBox x:Name="SetImportDir" Height="32" IsReadOnly="True"/>
+        </DockPanel>
       </StackPanel>
       <StackPanel Grid.Column="2">
         <TextBlock Text="Playing" Style="{StaticResource Section}"/>
@@ -2235,10 +2288,17 @@ STYLES
     $w = New-XamlWindow $x $script:Window
     $w.Title = "$script:AppName Settings"
     $s = @{ Window = $w }
-    foreach ($n in 'SetFolders', 'SetNoFolders', 'SetAddFolder', 'SetRemoveFolder', 'SetRescan', 'SetRuffleNow', 'SetBrowse', 'SetClearRuffle', 'SetRufflePath', 'SetRuffleHint', 'SetGetRuffle',
+    foreach ($n in 'SetFolders', 'SetNoFolders', 'SetAddFolder', 'SetRemoveFolder', 'SetRescan', 'SetRuffleNow', 'SetBrowse', 'SetClearRuffle', 'SetRufflePath', 'SetRuffleHint', 'SetGetRuffle', 'SetImportDir', 'SetImportChange', 'SetImportOpen', 'SetImportReset',
         'SetFull', 'SetNoMenu', 'SetScale', 'SetQuality', 'SetVolume', 'SetVolumeText', 'SetOptionsNote', 'SetLight', 'SetDark', 'SetSystem', 'SetSave', 'SetClose', 'SetMessage') { $s[$n] = $w.FindName($n) }
     $script:SetUi = $s
     $script:SetRuffle = [string]$script:Settings.RufflePath
+    $script:SetImport = [string]$script:Settings.ImportDir
+    $script:SetShowImport = {
+        $u = $script:SetUi
+        $u.SetImportDir.Text = if ($script:SetImport) { $script:SetImport } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Flash Games' }
+        $u.SetImportReset.Visibility = if ($script:SetImport) { 'Visible' } else { 'Collapsed' }
+    }
+    & $script:SetShowImport
 
     $script:ScaleChoices = [ordered]@{ '' = "The game's own (usually fit, keeping its shape)"; 'show-all' = 'Fit, keeping its shape'; 'exact-fit' = 'Stretch to fill'; 'no-border' = 'Fill, cutting off the edges'; 'no-scale' = "Don't scale" }
     $script:QualityChoices = [ordered]@{ '' = "The game's own"; 'low' = 'Low'; 'medium' = 'Medium'; 'high' = 'High'; 'best' = 'Best' }
@@ -2320,6 +2380,9 @@ STYLES
             Invoke-Safely {
                 $u = $script:SetUi
                 $script:Settings.RufflePath = $script:SetRuffle
+                $oldImport = Get-ImportDir
+                $script:Settings.ImportDir = $script:SetImport
+                $movedText = Move-ImportedGame $oldImport (Get-ImportDir) $u.Window
                 $script:Settings.Fullscreen = [bool]$u.SetFull.IsChecked
                 $script:Settings.NoMenu = [bool]$u.SetNoMenu.IsChecked
                 $script:Settings.Scale = [string]$u.SetScale.SelectedItem.Tag
@@ -2333,8 +2396,21 @@ STYLES
                 Update-RuffleStatus
                 & $script:SetRefreshRuffle
                 $u.SetMessage.Text = if ($lookChanged) { 'Saved. The new look is used the next time the app starts.' } else { 'Saved.' }
+                if ($movedText) { $u.SetMessage.Text += ' ' + $movedText }
                 $u.SetMessage.Foreground = Get-Brush 'Good'
             }
+        })
+    $s.SetImportChange.Add_Click({
+            $dlg = New-Object HomeTools.FolderDialog
+            $dlg.Description = 'Where should games from the Flashpoint Archive go?'
+            $dlg.SelectedPath = $script:SetUi.SetImportDir.Text
+            if ($dlg.ShowDialog($script:SetUi.Window) -eq 'OK') { $script:SetImport = $dlg.SelectedPath; & $script:SetShowImport; $script:SetUi.SetMessage.Text = 'Press Save to use it.'; $script:SetUi.SetMessage.Foreground = Get-Brush 'Soft' }
+        })
+    $s.SetImportReset.Add_Click({ $script:SetImport = ''; & $script:SetShowImport; $script:SetUi.SetMessage.Text = 'Press Save to use Documents\Flash Games.'; $script:SetUi.SetMessage.Foreground = Get-Brush 'Soft' })
+    $s.SetImportOpen.Add_Click({
+            $d = $script:SetUi.SetImportDir.Text
+            if ([IO.Directory]::Exists($d)) { Start-Process explorer.exe -ArgumentList "`"$d`"" }
+            else { $script:SetUi.SetMessage.Text = 'That folder isn''t there yet: it''s made when you import your first game.'; $script:SetUi.SetMessage.Foreground = Get-Brush 'Soft' }
         })
     $s.SetClose.Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
