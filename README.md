@@ -30,18 +30,22 @@ Flash Games Player is a PowerShell/WPF tool for the Flash games (`.swf` files) y
 
 ![The first start: an empty library](docs/screenshots/first-start.png)
 
-*The games and pictures in the screenshots are made up for the screenshots.*
+![Importing games from the Flashpoint Archive](docs/screenshots/flashpoint-import.png)
+
+*The games and pictures in the library screenshots are made up for the screenshots. The import screenshot shows real Flashpoint Archive search results; those games belong to their makers.*
 
 ### Where to get games
 
-No games yet? The [Flashpoint Archive](https://flashpointarchive.org/) keeps old Flash games. Download the `.swf` files of the games you want, then use **Add...** to put them in your library. **Add... > Find games...** (and the link on the empty library) opens the website for you. Flashpoint's own launcher and downloads are separate from this app, and some of its games come in other formats: only `.swf` files play here.
+No games yet? **Add... > Import from the Flashpoint Archive...** (also on the empty library) searches the [Flashpoint Archive](https://flashpointarchive.org/), a free, volunteer-run archive of old web games, for Flash games. Tick the games you want and press **Import ticked**: one at a time, each is downloaded from the archive into its own folder (`Documents\Flash Games` unless you choose another), with all of its files kept where the game expects them, and added to your library with its picture, name, maker, year and a type from its tags. Games already in your library are marked. A few games load other files from their old web site; these are marked "may not work".
+
+The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. The import reads the archive's public web pages (there is no public search service), so it can stop working if the archive changes its site. **Add... > Find games...** opens the archive's website, and **From: Flashpoint Archive** in a game's details opens its page there. Flashpoint's own launcher is separate from this app; only Flash games are imported.
 
 ## 📋 Requirements
 
 - Windows 10 or 11.
 - Windows PowerShell 5.1 (built into Windows) with .NET Framework 4.7.2 or later.
 - [Ruffle](https://ruffle.rs) desktop for Windows to play the games. The app can get it for you (about 20 MB, from GitHub), or use one you have.
-- Your own Flash games (`.swf` files), for example from the [Flashpoint Archive](https://flashpointarchive.org/).
+- Flash games (`.swf` files): your own, or imported from the [Flashpoint Archive](https://flashpointarchive.org/) (needs an internet connection).
 
 ## 📦 Installation
 

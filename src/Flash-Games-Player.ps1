@@ -285,6 +285,29 @@ namespace FlashGames {
         public string PlaysText { get { return plays == 0 ? "Not played yet" : (plays == 1 ? "Played once" : "Played " + plays + " times"); } }
         public string LastPlayedText { get { return lastPlayed == DateTime.MinValue ? "Never" : lastPlayed.ToString("d MMM yyyy, HH:mm"); } }
         public string FileName { get { return System.IO.Path.GetFileName(Path ?? ""); } }
+        // From the Flashpoint Archive (empty for your own files).
+        public string Developer { get; set; }
+        public string Year { get; set; }
+        public string Description { get; set; }
+        public string FlashpointId { get; set; }
+        public string LaunchUrl { get; set; }       // the game's old web address: Ruffle is told it (--spoof-url) so site checks pass
+    }
+
+    // A game found in a Flashpoint Archive search.
+    public class FpResult : INotifyPropertyChanged {
+        public event PropertyChangedEventHandler PropertyChanged;
+        private void Changed(string p) { PropertyChangedEventHandler h = PropertyChanged; if (h != null) { h(this, new PropertyChangedEventArgs(p)); } }
+        private bool ticked, have;
+        private string status = "";
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Developer { get; set; }
+        public string Tags { get; set; }
+        public string Logo { get; set; }
+        public bool Ticked { get { return ticked; } set { ticked = value; Changed("Ticked"); } }
+        public bool Have { get { return have; } set { have = value; Changed("Have"); Changed("CanTick"); } }
+        public bool CanTick { get { return !have; } }
+        public string Status { get { return status; } set { status = value ?? ""; Changed("Status"); } }
     }
 
     public static class Swf {
@@ -436,6 +459,7 @@ function Get-AppSetting {
         Scale      = ''         # '' (the game's own), show-all, exact-fit, no-border, no-scale
         Quality    = ''         # '' (the game's own), low, medium, high, best
         Volume     = 100        # 0-100
+        ImportDir  = ''       # where games from the Flashpoint Archive go; empty = Documents\Flash Games
         Tab        = 'All'
         Sort       = 'Name'
         Window     = ''         # where the window was last: left,top,width,height,maximised
@@ -491,6 +515,7 @@ function Import-Library {
             $o.Size = [long]$g.Size
             $o.LastPlayed = ConvertTo-Date $g.LastPlayed
             $o.Added = ConvertTo-Date $g.Added
+            foreach ($k in 'Developer', 'Year', 'Description', 'FlashpointId', 'LaunchUrl') { $o.$k = [string]$g.$k }
             [void]$script:Games.Add($o)
         }
     } catch {
@@ -510,7 +535,8 @@ function Save-Library {
         $out = [pscustomobject]@{
             Games   = @($script:Games | ForEach-Object {
                     [pscustomobject]@{ Id = $_.Id; Path = $_.Path; Folder = $_.Folder; Name = $_.Name; Type = $_.Type; Picture = $_.Picture
-                        Favourite = $_.Favourite; Plays = $_.Plays; LastPlayed = (& $iso $_.LastPlayed); Added = (& $iso $_.Added); Size = $_.Size }
+                        Favourite = $_.Favourite; Plays = $_.Plays; LastPlayed = (& $iso $_.LastPlayed); Added = (& $iso $_.Added); Size = $_.Size
+                        Developer = $_.Developer; Year = $_.Year; Description = $_.Description; FlashpointId = $_.FlashpointId; LaunchUrl = $_.LaunchUrl }
                 })
             Removed = @($script:Removed)
         }
@@ -532,7 +558,7 @@ function Get-NiceName([string]$Path) {
 }
 
 $script:TypeWords = [ordered]@{
-    'Cards and board' = 'chess|solitaire|poker|cards?|blackjack|checkers|draughts|backgammon|bingo|dominoes|ludo|uno|hearts|spades|cribbage|rummy|yahtzee|dice'
+    'Cards and board' = 'chess|solitaire|poker|cards?|board|blackjack|checkers|draughts|backgammon|bingo|dominoes|ludo|uno|hearts|spades|cribbage|rummy|yahtzee|dice'
     'Racing'          = 'race|racer|racing|rally|kart|karts|cars?|moto|motocross|bikes?|bmx|drift|trucks?|speed|turbo|grand ?prix|nitro'
     'Sports'          = 'football|soccer|golf|tennis|basketball|cricket|snooker|pool|bowling|darts|ski|skiing|skate|skateboard|boxing|baseball|hockey|penalty|penalties|rugby|volleyball|archery|fishing|olympics?|sports?|athletics|surf'
     'Shoot-em-up'     = 'shoot|shooter|shooting|guns?|sniper|zombies?|invaders?|galaxy|aliens?|tanks?|blaster|blast|missile|bullet|warship|starship|asteroids?'
@@ -1010,9 +1036,10 @@ Play needs Ruffle. If it isn't on this PC, the app offers Get Ruffle: it downloa
 Ruffle runs each game in its own window. Its menu bar (unless you hide it in Settings) has full screen, volume and more. Some newer games (ActionScript 3) may not work yet in Ruffle: it gets better every month, so updating Ruffle can help.
 
 WHERE TO GET GAMES
-No games yet? The Flashpoint Archive (https://flashpointarchive.org) keeps old Flash games. Add... has Find games..., which opens its website in your web browser (so does the link on the empty library). Download the .swf files of the games you want, then use Add... to put them in your library.
-Flashpoint's own launcher and downloads are separate from this app, and some of its games come in other formats: only .swf files play here. The app only opens the website; it never downloads games itself.
-
+No games yet? The Flashpoint Archive (https://flashpointarchive.org) is a free, volunteer-run archive of old web games, with many thousands of Flash games.
+Import from the Flashpoint Archive (in Add..., or on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
+A few games load other files from their old web site; these are marked "may not work". Ruffle is told each imported game's old web address, so games that check where they're running still start. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
+The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. Find games... (in Add...) opens the archive's website; From: Flashpoint Archive in a game's details opens its page there.
 THE LIBRARY
 All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first. Type on the left shows just one kind of game, with how many there are. Search finds games by name or file name; Clear (or Esc) empties it. Sort by name, most played or newest added.
 Each tile shows the game's picture: a picture with the same name beside the game (Moon Miner.swf and Moon Miner.png or .jpg), or one you set with Set picture... (the app keeps a copy). Games with no picture get the lime play tile.
@@ -1145,8 +1172,11 @@ function Test-RuffleOption([string]$Option) {
 }
 
 function Get-RuffleArgument {
-    <# The Playing options from Settings, as Ruffle command-line options (only the ones this Ruffle has). #>
+    <# The Playing options from Settings, as Ruffle command-line options (only the ones this Ruffle has).
+       A game from the Flashpoint Archive is also told its old web address, so games that check where they are still start. #>
+    param([FlashGames.Game]$Game)
     $a = New-Object Collections.ArrayList
+    if ($Game -and $Game.LaunchUrl -and (Test-RuffleOption '--spoof-url')) { [void]$a.AddRange(@('--spoof-url', $Game.LaunchUrl)) }
     $s = $script:Settings
     if ($s.Fullscreen -and (Test-RuffleOption '--fullscreen')) { [void]$a.Add('--fullscreen') }
     if ($s.NoMenu -and (Test-RuffleOption '--no-gui')) { [void]$a.Add('--no-gui') }
@@ -1399,7 +1429,7 @@ function Start-Game([FlashGames.Game]$Game) {
         $exe = Find-Ruffle
         if (-not $exe) { return }
     }
-    $list = @(Get-RuffleArgument) + @($Game.Path)
+    $list = @(Get-RuffleArgument $Game) + @($Game.Path)
     $argText = ($list | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
     try {
         $si = New-Object Diagnostics.ProcessStartInfo $exe, $argText
@@ -1575,6 +1605,420 @@ function Open-Flashpoint {
 
 function Format-Count([int]$N, [string]$Word) { if ($N -eq 1) { return "1 $Word" } return "$N $($Word)s" }
 #endregion LIBRARY
+
+#region FLASHPOINT
+# ---------------------------------------------------------------------------
+#  Import from the Flashpoint Archive (flashpointarchive.org), a free archive of old web games.
+#  There's no public search service any more, so this reads the archive's own public web pages:
+#    search:  flashpointarchive.org/search (Flash platform, games library, no adult entries)
+#    a game:  ooooooooo.ooo/?id=<id> (the archive's web player page), which names its game data zip
+#             (download.unstable.life/gib-roms/Games/...) and its launch address.
+#  One download at a time. The games belong to their makers; the user downloads them from the archive.
+# ---------------------------------------------------------------------------
+$script:FpSearchUrl = 'https://flashpointarchive.org/search'
+$script:FpGameUrl   = 'https://ooooooooo.ooo/?id='
+$script:FpViewUrl   = 'https://flashpointarchive.org/view?id='
+$script:FpLogoUrl   = 'https://infinity.unstable.life/images/Logos/'
+if ($env:FGP_FP_BASE) {   # tests: a stand-in for all three sites
+    $script:FpSearchUrl = "$env:FGP_FP_BASE/search"; $script:FpGameUrl = "$env:FGP_FP_BASE/game?id="; $script:FpLogoUrl = "$env:FGP_FP_BASE/images/Logos/"
+}
+
+function Get-ImportDir {
+    if ($script:Settings.ImportDir) { return $script:Settings.ImportDir }
+    return (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Flash Games')
+}
+
+function ConvertFrom-Html([string]$Text) { return [Net.WebUtility]::HtmlDecode((($Text -replace '<[^>]+>', ' ') -replace '\s+', ' ').Trim()) }
+
+function Read-FpSearch([string]$Html) {
+    <# The games on a search page, and how many pages there are. #>
+    $list = New-Object Collections.ArrayList
+    $rx = 'fp-search-result-logo" href="/view\?id=([^"]+)" data-src="([^"]*)"[\s\S]*?fp-search-result-title" href="/view\?id=[^"]+">([^<]*)</a>(?:\s*<span class="fp-search-result-creator">by ([^<]*)</span>)?[\s\S]*?fp-search-result-info">([^<]*)<span class="fp-search-result-tags">([^<]*)</span>'
+    foreach ($m in [regex]::Matches($Html, $rx)) {
+        $r = New-Object FlashGames.FpResult
+        $r.Id = $m.Groups[1].Value
+        $r.Logo = [Net.WebUtility]::HtmlDecode($m.Groups[2].Value)
+        $r.Title = ConvertFrom-Html $m.Groups[3].Value
+        $r.Developer = ConvertFrom-Html $m.Groups[4].Value
+        $r.Tags = (ConvertFrom-Html $m.Groups[6].Value) -replace '\s*-\s*Auto-zipped\b', '' -replace '^Auto-zipped$', ''
+        foreach ($g in $script:Games) { if ($g.FlashpointId -eq $r.Id) { $r.Have = $true; $r.Status = 'In your library'; break } }
+        [void]$list.Add($r)
+    }
+    $total = 0; $pages = 1
+    $mt = [regex]::Match($Html, 'Got <b>(\d+)</b>'); if ($mt.Success) { $total = [int]$mt.Groups[1].Value }
+    $mp = [regex]::Match($Html, 'Page \d+ of (\d+)'); if ($mp.Success) { $pages = [int]$mp.Groups[1].Value }
+    return [pscustomobject]@{ Results = $list; Total = $total; Pages = $pages }
+}
+
+function Read-FpGame([string]$Html) {
+    <# A game's details from the archive's player page: Zip, Launch, Legacy, and the entry's fields. #>
+    $attr = { param($n) $m = [regex]::Match($Html, "data-$n=""([^""]*)"""); if ($m.Success) { [Net.WebUtility]::HtmlDecode($m.Groups[1].Value) } else { '' } }
+    $fields = @{}
+    foreach ($m in [regex]::Matches($Html, '<div class="field">([^<]+)</div>\s*<div class="value">([\s\S]*?)</div>\s*</div>')) {
+        $k = $m.Groups[1].Value.Trim().TrimEnd(':')
+        if (-not $fields.ContainsKey($k)) { $fields[$k] = ConvertFrom-Html (($m.Groups[2].Value -replace '</li>', ', ') -replace ',\s*$', '') }
+    }
+    $tags = ([string]$fields['Tags']).Trim().TrimEnd(',') -replace ',\s*Auto-zipped\b', ''
+    $year = ''
+    $yr = [regex]::Match([string]$fields['Release Date'], '\b(19|20)\d\d\b'); if ($yr.Success) { $year = $yr.Value }
+    return [pscustomobject]@{
+        Zip = (& $attr 'game-zip'); Launch = (& $attr 'launch-command'); Legacy = (& $attr 'legacy-server')
+        Title = [string]$fields['Title']; Developer = [string]$fields['Developer']; Tags = $tags; Platform = [string]$fields['Platform']
+        Year = $year; Description = [string]$(if ($fields['Original Description']) { $fields['Original Description'] } else { $fields['Notes'] })
+    }
+}
+
+function Get-SafeName([string]$Name) {
+    $n = ($Name -replace '[\\/:*?"<>|]+', ' ' -replace '\s+', ' ').Trim().Trim('.')
+    if (-not $n) { $n = 'Game' }
+    if ($n.Length -gt 80) { $n = $n.Substring(0, 80).Trim() }
+    return $n
+}
+
+function Get-LaunchPath([string]$Launch) {
+    <# http://www.site.com/games/x.swf?c=1 -> www.site.com\games\x.swf (where the game's file sits in its data). #>
+    try {
+        $u = [Uri]$Launch
+        $p = [Uri]::UnescapeDataString($u.AbsolutePath).TrimStart('/') -replace '/', '\'
+        return (Join-Path $u.Host $p)
+    } catch { return '' }
+}
+
+function Expand-FpZip([string]$Zip, [string]$Target) {
+    <# Unpacks the game's files (content\...) into its own folder, keeping their places so the game finds them. #>
+    $root = [IO.Path]::GetFullPath($Target).TrimEnd('\') + '\'
+    $z = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+        foreach ($e in $z.Entries) {
+            if (-not $e.Name -or -not $e.FullName.StartsWith('content/')) { continue }
+            $dest = [IO.Path]::GetFullPath((Join-Path $root ($e.FullName.Substring(8) -replace '/', '\')))
+            if (-not $dest.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { continue }   # never outside the game's folder
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
+        }
+    } finally { $z.Dispose() }
+}
+
+function Show-FlashpointImport {
+    $x = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1040" Height="800" MinWidth="820" MinHeight="560" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14" Background="{Card}" Foreground="{Ink}">
+  <Window.Resources>
+STYLES
+  </Window.Resources>
+  <DockPanel Margin="22,16,22,16">
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="Import from the Flashpoint Archive" FontSize="19" FontWeight="SemiBold"/>
+      <TextBlock TextWrapping="Wrap" Foreground="{Soft}" Margin="0,6,0,0" LineHeight="20">Search the Flashpoint Archive, a free, volunteer-run archive of old web games, for Flash games. Tick the ones you want and press Import ticked: each is downloaded from the archive into its own folder, with its picture, and added to your library. The games belong to their makers.</TextBlock>
+      <DockPanel Margin="0,14,0,0">
+        <Button x:Name="FpGo" DockPanel.Dock="Right" Content="Search" Style="{StaticResource Accent}" Margin="8,0,0,0" MinWidth="96" IsDefault="True"/>
+        <Button x:Name="FpClear" DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Small}" Margin="8,0,0,0" IsEnabled="False"/>
+        <Grid>
+          <TextBox x:Name="FpQuery" Height="36" Padding="30,0,8,0"/>
+          <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{Soft}" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+          <TextBlock x:Name="FpHint" Text="A game's name, a maker or a kind of game (snake, tower defence, racing...)" Foreground="{Soft}" VerticalAlignment="Center" Margin="31,0,0,0" IsHitTestVisible="False"/>
+        </Grid>
+      </DockPanel>
+      <DockPanel Margin="0,10,0,6">
+        <Button x:Name="FpNone" DockPanel.Dock="Right" Content="Untick all" Style="{StaticResource Small}" Margin="6,0,0,0"/>
+        <TextBlock x:Name="FpFound" Foreground="{Soft}" VerticalAlignment="Center"/>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <DockPanel>
+        <Button x:Name="FpChange" DockPanel.Dock="Right" Content="Change..." Style="{StaticResource Small}" Margin="8,0,0,0"/>
+        <TextBlock Text="Saves into" Foreground="{Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock x:Name="FpDir" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <ProgressBar x:Name="FpBar" Margin="0,12,0,0" Height="6"/>
+      <DockPanel Margin="0,10,0,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="FpImport" Content="Import ticked" Style="{StaticResource Accent}" MinWidth="130" IsEnabled="False"/>
+          <Button x:Name="FpStop" Content="Stop" MinWidth="80" Visibility="Collapsed"/>
+          <Button x:Name="FpClose" Content="Close" MinWidth="90" Margin="0" IsCancel="True"/>
+        </StackPanel>
+        <TextBlock x:Name="FpStatus" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+      </DockPanel>
+    </StackPanel>
+    <Border Style="{StaticResource Card}" Background="{Field}">
+      <Grid>
+        <ListBox x:Name="FpList" Background="Transparent" BorderThickness="0" Margin="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <DockPanel>
+                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Ticked, Mode=TwoWay}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" Margin="2,0,12,0"/>
+                <Border DockPanel.Dock="Left" Width="88" Height="66" CornerRadius="5" Background="{Shade}" Margin="0,0,14,0">
+                  <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Logo, IsAsync=True}" Stretch="Uniform"/></Border.Background></Border>
+                </Border>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Foreground="{Accent}" VerticalAlignment="Center" Margin="10,0,6,0" MaxWidth="260" TextWrapping="Wrap" TextAlignment="Right"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Developer}" Foreground="{Soft}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Tags}" Foreground="{Soft}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="FpEmpty" Text="Search for Flash games above." Foreground="{Soft}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"/>
+        <Button x:Name="FpMore" Content="More results" Style="{StaticResource Small}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Visibility="Collapsed"/>
+      </Grid>
+    </Border>
+  </DockPanel>
+</Window>
+'@
+    $w = New-XamlWindow $x $script:Window
+    $w.Title = 'Import from the Flashpoint Archive'
+    $u = @{}
+    foreach ($n in 'FpGo', 'FpClear', 'FpQuery', 'FpHint', 'FpNone', 'FpFound', 'FpChange', 'FpDir', 'FpBar', 'FpImport', 'FpStop', 'FpClose', 'FpStatus', 'FpList', 'FpEmpty', 'FpMore') { $u[$n] = $w.FindName($n) }
+    $results = New-Object Collections.ObjectModel.ObservableCollection[FlashGames.FpResult]
+    $u.FpList.ItemsSource = $results
+    $u.FpDir.Text = Get-ImportDir
+    $script:Fp = @{ Ui = $u; Window = $w; Results = $results; Fetch = $null; Phase = 'Idle'; Query = ''; Page = 1; Pages = 1; Queue = (New-Object Collections.Queue)
+        Item = $null; Info = $null; Target = ''; Swf = ''; Zip = ''; GameId = ''; Added = 0; Failed = 0; Stop = $false; Maybe = $false }
+
+    $script:Fp.Start = {
+        param([string]$Url, [string]$Path)
+        $f = New-Object FlashGames.Fetch
+        $script:Fp.Fetch = $f
+        $f.Start($Url, $Path)
+    }
+    $script:Fp.Busy = {
+        param([bool]$On)
+        $s = $script:Fp; $u = $s.Ui
+        $u.FpGo.IsEnabled = -not $On; $u.FpMore.IsEnabled = -not $On; $u.FpChange.IsEnabled = -not $On
+        $u.FpImport.Visibility = if ($On -and $s.Phase -notin 'Search', 'Idle') { 'Collapsed' } else { 'Visible' }
+        $u.FpStop.Visibility = if ($On -and $s.Phase -notin 'Search', 'Idle') { 'Visible' } else { 'Collapsed' }
+        $u.FpBar.IsIndeterminate = $On
+        if (-not $On) { $u.FpBar.Value = 0 }
+    }
+    $script:Fp.Status = {
+        param([string]$Text, [string]$Tone = 'Ink')
+        $script:Fp.Ui.FpStatus.Text = $Text; $script:Fp.Ui.FpStatus.Foreground = Get-Brush $Tone
+    }
+    $script:Fp.UpdateTicks = {
+        $n = @($script:Fp.Results | Where-Object { $_.Ticked -and -not $_.Have }).Count
+        $script:Fp.Ui.FpImport.IsEnabled = $n -gt 0 -and $script:Fp.Phase -eq 'Idle'
+        $script:Fp.Ui.FpImport.Content = if ($n) { "Import ticked ($n)" } else { 'Import ticked' }
+    }
+    $script:Fp.Search = {
+        param([int]$Page)
+        $s = $script:Fp
+        $q = $s.Ui.FpQuery.Text.Trim()
+        if (-not $q) { & $s.Status 'Type what to look for first.' 'Warn'; return }
+        if ($Page -le 1) { $s.Results.Clear(); $s.Query = $q }
+        $s.Page = [Math]::Max(1, $Page)
+        $s.Phase = 'Search'
+        & $s.Busy $true
+        & $s.Status "Searching the Flashpoint Archive for ""$($s.Query)""..."
+        $e = [Uri]::EscapeDataString($s.Query)
+        & $s.Start "$($script:FpSearchUrl)?advanced=true&field=generic&filter=whitelist&value=$e&field=platforms&filter=exactWhitelist&value=Flash&field=library&filter=exactWhitelist&value=arcade&page=$($s.Page)" $null
+    }
+    $script:Fp.Next = {
+        <# The next ticked game: its details first. #>
+        $s = $script:Fp
+        if ($s.Stop -or -not $s.Queue.Count) {
+            $s.Phase = 'Idle'; $s.Item = $null
+            & $s.Busy $false
+            Update-Types; Update-View
+            $msg = "Imported $(Format-Count $s.Added 'game')."
+            if ($s.Failed) { $msg += " $(Format-Count $s.Failed 'game') couldn't be imported (see the list)." }
+            if ($s.Stop) { $msg = "Stopped. $msg" }
+            if ($s.Maybe) { $msg += ' Games marked "may not work" load other files from the web; try them.' }
+            & $s.Status $msg $(if ($s.Failed) { 'Warn' } else { 'Good' })
+            Set-Status $msg
+            & $s.UpdateTicks
+            return
+        }
+        $s.Item = $s.Queue.Dequeue()
+        $s.Item.Status = 'Getting its details...'
+        $s.Ui.FpList.ScrollIntoView($s.Item)
+        & $s.Status "Importing $($s.Item.Title)..."
+        $s.Phase = 'Info'
+        & $s.Start "$($script:FpGameUrl)$($s.Item.Id)" $null
+    }
+    $script:Fp.Fail = {
+        param([string]$Why)
+        $s = $script:Fp
+        $s.Item.Status = $Why
+        $s.Item.Ticked = $false
+        $s.Failed++
+        Write-AppLog "Flashpoint import $($s.Item.Id) $($s.Item.Title): $Why"
+        if ($s.Zip) { Remove-Item -LiteralPath $s.Zip -Force -ErrorAction SilentlyContinue; $s.Zip = '' }
+        & $s.Next
+    }
+    $script:Fp.Finish = {
+        <# The files are in place: add the game to the library. #>
+        $s = $script:Fp; $i = $s.Info
+        $g = New-Object FlashGames.Game
+        $g.Id = $s.GameId
+        $g.Path = $s.Swf
+        $g.Folder = ''
+        $g.Name = if ($i.Title) { $i.Title } else { $s.Item.Title }
+        $g.Type = Get-GuessedType "$($i.Tags) $($g.Name)".Replace(',', ' ')
+        $g.Developer = $i.Developer; $g.Year = $i.Year; $g.Description = $i.Description
+        $g.FlashpointId = $s.Item.Id; $g.LaunchUrl = $i.Launch
+        $g.Added = Get-Date
+        try { $g.Size = ([IO.FileInfo]$s.Swf).Length } catch { $g.Size = 0 }
+        $pic = "$($s.GameId).png"
+        if ([IO.File]::Exists((Join-Path $script:PicturesDir $pic)) -and (ConvertTo-Image ([IO.File]::ReadAllBytes((Join-Path $script:PicturesDir $pic))) 32)) { $g.Picture = $pic }
+        Update-GameImage $g
+        [void]$script:Games.Add($g)
+        Save-Library
+        $s.Added++
+        $s.Item.Have = $true; $s.Item.Ticked = $false
+        $others = @(Get-ChildItem -LiteralPath $s.Target -Recurse -File -ErrorAction SilentlyContinue).Count
+        if ($s.Legacy) { $s.Item.Status = 'Added (may not work: it may need other files from the web)'; $s.Maybe = $true }
+        else { $s.Item.Status = if ($others -gt 1) { "Added (with $($others - 1) more of its files)" } else { 'Added' } }
+        Write-AppLog "Imported from Flashpoint: $($g.Name) ($($s.Item.Id)) to $($s.Swf)"
+        & $s.Next
+    }
+
+    $timer = New-Object Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(200)
+    $script:Fp.Timer = $timer
+    $timer.Add_Tick({
+            $s = $script:Fp; $u = $s.Ui; $f = $s.Fetch
+            if (-not $f) { return }
+            if ($f.State -le 1) {
+                if ($s.Phase -eq 'Zip' -and $f.Total -gt 0) {
+                    $u.FpBar.IsIndeterminate = $false; $u.FpBar.Value = 100.0 * $f.Got / $f.Total
+                    $s.Item.Status = 'Downloading... {0} of {1}' -f (Format-Size $f.Got), (Format-Size $f.Total)
+                }
+                return
+            }
+            $s.Fetch = $null
+            try {
+                if ($f.State -eq 4) { return }
+                switch ($s.Phase) {
+                    'Search' {
+                        $s.Phase = 'Idle'
+                        & $s.Busy $false
+                        if ($f.State -eq 3) { & $s.Status "The Flashpoint Archive couldn't be searched ($($f.Error)). Check the internet connection and try again." 'Bad'; return }
+                        $r = Read-FpSearch $f.Text
+                        foreach ($x in $r.Results) { $x.Add_PropertyChanged({ param($o, $e) if ($e.PropertyName -eq 'Ticked') { & $script:Fp.UpdateTicks } }); $s.Results.Add($x) }
+                        $s.Pages = $r.Pages
+                        $u.FpMore.Visibility = if ($s.Page -lt $s.Pages) { 'Visible' } else { 'Collapsed' }
+                        $u.FpEmpty.Visibility = if ($s.Results.Count) { 'Collapsed' } else { 'Visible' }
+                        $u.FpEmpty.Text = "No Flash games found for ""$($s.Query)"". Try fewer or other words."
+                        $u.FpFound.Text = if ($r.Total) { "$($r.Total) Flash games found, $($s.Results.Count) shown. Tick the ones you want." } else { '' }
+                        & $s.Status ''
+                        & $s.UpdateTicks
+                    }
+                    'Info' {
+                        if ($f.State -eq 3) { & $s.Fail "Couldn't get its details ($($f.Error))"; return }
+                        $i = Read-FpGame $f.Text
+                        $s.Info = $i
+                        if ($i.Platform -and $i.Platform -notmatch '\bFlash\b') { & $s.Fail "Not a Flash game ($($i.Platform))"; return }
+                        $rel = Get-LaunchPath $i.Launch
+                        if (-not $rel -or $rel -notmatch '\.swf$') { & $s.Fail "Can't be imported: it doesn't start from a .swf file"; return }
+                        $dir = Get-ImportDir
+                        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+                        $name = Get-SafeName $(if ($i.Title) { $i.Title } else { $s.Item.Title })
+                        $target = Join-Path $dir $name
+                        if (Test-Path -LiteralPath $target) { $target = Join-Path $dir "$name ($($s.Item.Id.Substring(0, 8)))" }
+                        $s.Target = $target
+                        $s.Swf = Join-Path $target $rel
+                        $s.GameId = [guid]::NewGuid().ToString('N')
+                        $s.Legacy = $false
+                        if ($i.Zip) {
+                            $s.Zip = Join-Path $script:LocalDir "fp-$($s.Item.Id).zip"
+                            if (-not (Test-Path -LiteralPath $script:LocalDir)) { New-Item -ItemType Directory -Path $script:LocalDir -Force | Out-Null }
+                            $s.Phase = 'Zip'
+                            $s.Item.Status = 'Downloading...'
+                            & $s.Start $i.Zip $s.Zip
+                        } elseif ($i.Legacy) {
+                            # Older entries keep their files on the archive's web server: get the game's own file.
+                            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($s.Swf))
+                            $s.Legacy = $true
+                            $s.Phase = 'File'
+                            $s.Item.Status = 'Downloading...'
+                            & $s.Start ($i.Legacy.TrimEnd('/') + '/' + ($rel -replace '\\', '/')) $s.Swf
+                        } else { & $s.Fail 'The archive has no files for it' }
+                    }
+                    'Zip' {
+                        if ($f.State -eq 3) { & $s.Fail "The download stopped ($($f.Error))"; return }
+                        $s.Item.Status = 'Unpacking...'
+                        Expand-FpZip $s.Zip $s.Target
+                        Remove-Item -LiteralPath $s.Zip -Force -ErrorAction SilentlyContinue; $s.Zip = ''
+                        if (-not [IO.File]::Exists($s.Swf)) {
+                            # Not where its address says: the only .swf in its files, if there's just one.
+                            $all = @(Get-ChildItem -LiteralPath $s.Target -Recurse -Filter '*.swf' -ErrorAction SilentlyContinue)
+                            if ($all.Count -eq 1) { $s.Swf = $all[0].FullName } else { & $s.Fail "Its files came, but not the game's .swf file"; return }
+                        }
+                        $s.Phase = 'Logo'
+                        & $s.Start "$($script:FpLogoUrl)$($s.Item.Id.Substring(0, 2))/$($s.Item.Id.Substring(2, 2))/$($s.Item.Id).png" (Join-Path $script:PicturesDir "$($s.GameId).png")
+                    }
+                    'File' {
+                        if ($f.State -eq 3 -or -not [FlashGames.Swf]::IsFlash($s.Swf)) {
+                            Remove-Item -LiteralPath $s.Swf -Force -ErrorAction SilentlyContinue
+                            & $s.Fail "The archive has no file for it ($(if ($f.Error) { $f.Error } else { 'not a Flash file' }))"; return
+                        }
+                        $s.Phase = 'Logo'
+                        & $s.Start "$($script:FpLogoUrl)$($s.Item.Id.Substring(0, 2))/$($s.Item.Id.Substring(2, 2))/$($s.Item.Id).png" (Join-Path $script:PicturesDir "$($s.GameId).png")
+                    }
+                    'Logo' {
+                        if ($f.State -eq 3) { Remove-Item -LiteralPath (Join-Path $script:PicturesDir "$($s.GameId).png") -Force -ErrorAction SilentlyContinue }   # no picture: the lime tile
+                        & $s.Finish
+                    }
+                }
+            } catch {
+                Write-AppLog "Flashpoint: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
+                if ($s.Item -and $s.Phase -ne 'Search') { & $s.Fail "Something went wrong: $($_.Exception.Message)" }
+                else { $s.Phase = 'Idle'; & $s.Busy $false; & $s.Status "Something went wrong: $($_.Exception.Message)" 'Bad' }
+            }
+        })
+
+    $u.FpQuery.Add_TextChanged({ $has = [bool]$script:Fp.Ui.FpQuery.Text; $script:Fp.Ui.FpHint.Visibility = if ($has) { 'Collapsed' } else { 'Visible' }; $script:Fp.Ui.FpClear.IsEnabled = $has })
+    $u.FpQuery.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq 'Escape' -and $script:Fp.Ui.FpQuery.Text) { $e.Handled = $true; $script:Fp.Ui.FpQuery.Clear() } })
+    $u.FpClear.Add_Click({ $script:Fp.Ui.FpQuery.Clear(); [void]$script:Fp.Ui.FpQuery.Focus() })
+    $u.FpGo.Add_Click({ if ($script:Fp.Phase -eq 'Idle') { & $script:Fp.Search 1 } })
+    $u.FpMore.Add_Click({ if ($script:Fp.Phase -eq 'Idle') { & $script:Fp.Search ($script:Fp.Page + 1) } })
+    $u.FpNone.Add_Click({ foreach ($r in $script:Fp.Results) { $r.Ticked = $false } })
+    $u.FpChange.Add_Click({
+            $dlg = New-Object HomeTools.FolderDialog
+            $dlg.Description = 'Where should imported games go?'
+            $dlg.SelectedPath = Get-ImportDir
+            if ($dlg.ShowDialog($script:Fp.Window) -eq 'OK') { $script:Settings.ImportDir = $dlg.SelectedPath; Save-AppSetting; $script:Fp.Ui.FpDir.Text = $dlg.SelectedPath }
+        })
+    $u.FpImport.Add_Click({
+            $s = $script:Fp
+            $s.Queue.Clear(); $s.Added = 0; $s.Failed = 0; $s.Stop = $false; $s.Maybe = $false
+            foreach ($r in $s.Results) { if ($r.Ticked -and -not $r.Have) { $s.Queue.Enqueue($r); $r.Status = 'Waiting...' } }
+            if (-not $s.Queue.Count) { return }
+            $s.Phase = 'Starting'
+            & $s.Busy $true
+            $s.Ui.FpImport.IsEnabled = $false
+            & $s.Next
+        })
+    $u.FpStop.Add_Click({
+            $s = $script:Fp
+            $s.Stop = $true
+            if ($s.Fetch) { $s.Fetch.Cancel(); $s.Fetch = $null }
+            foreach ($r in $s.Queue) { $r.Status = '' }
+            $s.Queue.Clear()
+            if ($s.Item -and -not $s.Item.Have) { $s.Item.Status = 'Stopped'; if ($s.Zip) { Remove-Item -LiteralPath $s.Zip -Force -ErrorAction SilentlyContinue; $s.Zip = '' } }
+            & $s.Next
+        })
+    $u.FpClose.Add_Click({ [Windows.Window]::GetWindow($this).Close() })
+    $w.Add_Closing({
+            param($win, $e)
+            $s = $script:Fp
+            if ($s.Phase -notin 'Idle', 'Search') {
+                if (-not (Show-AppMessage -Owner $s.Window -Text 'Games are still being imported. Stop and close?' -YesText 'Stop and close' -NoText 'Keep going')) { $e.Cancel = $true; return }
+                $s.Stop = $true; $s.Queue.Clear()
+                if ($s.Fetch) { $s.Fetch.Cancel() }
+                if ($s.Zip) { Remove-Item -LiteralPath $s.Zip -Force -ErrorAction SilentlyContinue }
+            }
+            $s.Timer.Stop()
+            Update-Types; Update-View
+        })
+    $w.Add_ContentRendered({ [void]$script:Fp.Ui.FpQuery.Focus() })
+    $timer.Start()
+    [void]$w.ShowDialog()
+}
+#endregion FLASHPOINT
 
 #region SETTINGS
 # ---------------------------------------------------------------------------
@@ -1803,7 +2247,7 @@ STYLES
             </Grid>
           </Border>
           <Border x:Name="Pic" CornerRadius="7" Visibility="Collapsed" Background="{Shade}">
-            <Border CornerRadius="7"><Border.Background><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/></Border.Background></Border>
+            <Border CornerRadius="7"><Border.Background><ImageBrush ImageSource="{Binding Image}" Stretch="Uniform"/></Border.Background></Border>
           </Border>
           <Border x:Name="Star" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="26" Height="26" CornerRadius="13" Background="#A6000000">
             <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#FFD54F" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -1867,7 +2311,7 @@ STYLES
     </Border>
 
     <!-- The game picked -->
-    <Border x:Name="Details" DockPanel.Dock="Bottom" Background="{Card}" BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="22,16" Height="214">
+    <Border x:Name="Details" DockPanel.Dock="Bottom" Background="{Card}" BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="22,14" Height="222">
       <Grid>
         <TextBlock x:Name="TxtNoPick" Text="Pick a game to see its details here." Foreground="{Soft}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="15"/>
         <Grid x:Name="DetailsBody" Visibility="Collapsed">
@@ -1882,7 +2326,7 @@ STYLES
             </DockPanel>
             <Grid Margin="0,12,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition Height="28"/><RowDefinition Height="28"/></Grid.RowDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/></Grid.RowDefinitions>
               <TextBlock Text="Type" Foreground="{Soft}" VerticalAlignment="Center"/>
               <ComboBox x:Name="CmbType" Grid.Column="1" Width="220" HorizontalAlignment="Left"/>
               <TextBlock Grid.Column="2" Text="Played" Foreground="{Soft}" VerticalAlignment="Center"/>
@@ -1895,6 +2339,11 @@ STYLES
               <TextBlock x:Name="TxtSwf" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
               <TextBlock Grid.Row="2" Grid.Column="2" Text="Folder" Foreground="{Soft}" VerticalAlignment="Center"/>
               <TextBlock x:Name="TxtFolder" Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{Soft}"/>
+              <TextBlock Grid.Row="3" Text="Made by" Foreground="{Soft}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="TxtMadeBy" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+              <TextBlock Grid.Row="3" Grid.Column="2" Text="From" Foreground="{Soft}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="TxtFromPlain" Grid.Row="3" Grid.Column="3" VerticalAlignment="Center" Text="Your own file" Foreground="{Soft}"/>
+              <TextBlock Grid.Row="3" Grid.Column="3" VerticalAlignment="Center"><Hyperlink x:Name="LnkFrom" Foreground="{Accent}" ToolTip="Open its page on the Flashpoint Archive website"><Run x:Name="RunFrom"/></Hyperlink></TextBlock>
             </Grid>
           </StackPanel>
           <StackPanel Grid.Column="2" Margin="26,0,0,0" Width="170">
@@ -1957,9 +2406,10 @@ STYLES
           <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{Soft}" Margin="0,10,0,0" LineHeight="21">Add a folder that holds your Flash games (.swf files), and every game in it (and in the folders inside it) comes in, or pick game files one by one. Nothing is chosen for you.</TextBlock>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
             <Button x:Name="BtnEmptyFolder" Content="Add a folder of games..." Style="{StaticResource Accent}"/>
-            <Button x:Name="BtnEmptyFiles" Content="Add game files..." Margin="0"/>
+            <Button x:Name="BtnEmptyFiles" Content="Add game files..."/>
+            <Button x:Name="BtnEmptyFp" Content="Import from Flashpoint..." Margin="0"/>
           </StackPanel>
-          <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{Soft}" Margin="0,22,0,0">No games yet? Find free Flash games at <Hyperlink x:Name="LnkFlashpoint" Foreground="{Accent}">Flashpoint Archive</Hyperlink>.</TextBlock>
+          <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{Soft}" Margin="0,22,0,0">No games yet? Import them from the <Hyperlink x:Name="LnkFlashpoint" Foreground="{Accent}">Flashpoint Archive</Hyperlink>, a free archive of old web games.</TextBlock>
         </StackPanel>
         <TextBlock x:Name="TxtNoMatch" Visibility="Collapsed" Foreground="{Soft}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"/>
       </Grid>
@@ -2077,6 +2527,12 @@ function Update-Details {
     $u.TxtFolder.ToolTip = Split-Path -Parent $g.Path
     $u.BtnNoPicture.IsEnabled = [bool]$g.Picture
     $u.BtnFolder.IsEnabled = [IO.Directory]::Exists((Split-Path -Parent $g.Path))
+    $by = @(@($g.Developer, $g.Year) | Where-Object { $_ }) -join "  $script:Dot  "
+    $u.TxtMadeBy.Text = if ($by) { $by } else { '-' }
+    $u.TxtMadeBy.ToolTip = if ($g.Description) { $g.Description } else { $null }
+    $u.DetPic.ToolTip = if ($g.Description) { $g.Description } else { $null }
+    $u.RunFrom.Text = if ($g.FlashpointId) { 'Flashpoint Archive' } else { '' }
+    $u.TxtFromPlain.Visibility = if ($g.FlashpointId) { 'Collapsed' } else { 'Visible' }
 }
 
 function Save-GameName {
@@ -2181,7 +2637,7 @@ try {
     $ui = @{}
     foreach ($n in 'BtnAdd', 'BtnPlay', 'BtnSettings', 'BtnHelp', 'BtnAbout', 'ImgLogo', 'TabAll', 'TabFav', 'TabRecent', 'TxtKeys', 'TxtCount', 'DotRuffle', 'TxtRuffle', 'BtnGetRuffle', 'TxtStatus',
         'Details', 'TxtNoPick', 'DetailsBody', 'DetPic', 'BtnStar', 'TxtStar', 'TxtName', 'CmbType', 'TxtFile', 'TxtSwf', 'TxtFolder', 'BtnPlay2', 'BtnPicture', 'BtnNoPicture', 'BtnFolder', 'BtnRemove',
-        'LnkFlashpoint', 'BtnClearSearch', 'TxtSearch', 'TxtSearchHint', 'LstTypes', 'CmbSort', 'TxtShowing', 'LstGames', 'PnlEmpty', 'BtnEmptyFolder', 'BtnEmptyFiles', 'TxtNoMatch') { $ui[$n] = $window.FindName($n) }
+        'LnkFlashpoint', 'BtnEmptyFp', 'TxtMadeBy', 'TxtFromPlain', 'LnkFrom', 'RunFrom', 'BtnClearSearch', 'TxtSearch', 'TxtSearchHint', 'LstTypes', 'CmbSort', 'TxtShowing', 'LstGames', 'PnlEmpty', 'BtnEmptyFolder', 'BtnEmptyFiles', 'TxtNoMatch') { $ui[$n] = $window.FindName($n) }
     $script:UI = $ui
     $ui.ImgLogo.Source = Get-AssetImage 'Flash-Games-Player.png'
 
@@ -2274,6 +2730,7 @@ try {
             [void]$cm.Items.Add((New-MenuEntry 'Add a folder of games...' { Invoke-Safely { Add-GamesFolder } }))
             [void]$cm.Items.Add((New-MenuEntry 'Add game files (.swf)...' { Invoke-Safely { Add-GameFiles } }))
             [void]$cm.Items.Add((New-Object Windows.Controls.Separator))
+            [void]$cm.Items.Add((New-MenuEntry 'Import from the Flashpoint Archive...' { Invoke-Safely { Show-FlashpointImport } }))
             [void]$cm.Items.Add((New-MenuEntry 'Find games... (Flashpoint Archive website)' { Open-Flashpoint }))
             [void]$cm.Items.Add((New-MenuEntry 'Look for new games in my folders' { Invoke-Safely { $n = Invoke-Scan; Update-Types; Update-View; Set-Status $(if ($n) { "Found $(Format-Count $n 'new game')." } else { 'No new games found.' }) } } (@($script:Settings.Folders).Count -gt 0)))
             $cm.PlacementTarget = $script:UI.BtnAdd
@@ -2281,6 +2738,8 @@ try {
             $cm.IsOpen = $true
         })
     $ui.LnkFlashpoint.Add_Click({ Open-Flashpoint })
+    $ui.BtnEmptyFp.Add_Click({ Invoke-Safely { Show-FlashpointImport } })
+    $ui.LnkFrom.Add_Click({ $g = Get-PickedGame; if ($g -and $g.FlashpointId) { try { Start-Process ($script:FpViewUrl + $g.FlashpointId) } catch { Set-Status "Couldn't open the web page: $($_.Exception.Message)" 'Bad' } } })
     $ui.BtnEmptyFolder.Add_Click({ Invoke-Safely { Add-GamesFolder } })
     $ui.BtnEmptyFiles.Add_Click({ Invoke-Safely { Add-GameFiles } })
     $ui.BtnSettings.Add_Click({ Invoke-Safely { Show-Settings } })
