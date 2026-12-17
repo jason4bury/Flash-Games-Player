@@ -259,6 +259,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Threading;
+using System.Net.Sockets;
 namespace FlashGames {
     public class Game : INotifyPropertyChanged {
         public event PropertyChangedEventHandler PropertyChanged;
@@ -290,7 +291,7 @@ namespace FlashGames {
         public string Year { get; set; }
         public string Description { get; set; }
         public string FlashpointId { get; set; }
-        public string LaunchUrl { get; set; }       // the game's old web address: Ruffle is told it (--spoof-url) so site checks pass
+        public string LaunchUrl { get; set; }       // the game's old web address: it's played from there (see GameServer)
     }
 
     // A game found in a Flashpoint Archive search.
@@ -356,6 +357,110 @@ namespace FlashGames {
                     return s;
                 }
             } catch (Exception) { return ""; }
+        }
+    }
+
+    // A tiny web proxy on this PC, only for Ruffle, while a Flashpoint Archive game plays. The game is
+    // started from its old web address and asks for its files there; they come from its own folder, or,
+    // the first time, from the archive's copy of the old site (and are kept in the folder for next time).
+    // This is how the Flashpoint launcher plays games too: their own checks see the address they expect.
+    public class GameServer {
+        private static readonly object DownloadLock = new object();
+        private static readonly object LogLock = new object();
+        private TcpListener listener;
+        private string root, archive, logPath;
+        public int Port;
+        public int Served, Downloaded, Missing;
+        public static GameServer Start(string root, string archive, string logPath) {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            GameServer g = new GameServer();
+            g.root = System.IO.Path.GetFullPath(root).TrimEnd('\\') + "\\";
+            g.archive = (archive ?? "").TrimEnd('/');
+            g.logPath = logPath;
+            g.listener = new TcpListener(IPAddress.Loopback, 0);
+            g.listener.Start();
+            g.Port = ((IPEndPoint)g.listener.LocalEndpoint).Port;
+            Thread th = new Thread(g.Loop);
+            th.IsBackground = true;
+            th.Start();
+            return g;
+        }
+        public void Stop() { try { listener.Stop(); } catch (Exception) { } }
+        private void Log(string text) {
+            if (string.IsNullOrEmpty(logPath)) { return; }
+            lock (LogLock) { try { File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + Environment.NewLine); } catch (Exception) { } }
+        }
+        private void Loop() {
+            while (true) {
+                TcpClient c;
+                try { c = listener.AcceptTcpClient(); } catch (Exception) { return; }
+                ThreadPool.QueueUserWorkItem(Handle, c);
+            }
+        }
+        private static void Send(Stream s, string status, byte[] body, bool head) {
+            string h = "HTTP/1.1 " + status + "\r\nContent-Length: " + (body == null ? 0 : body.Length) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+            byte[] hb = Encoding.ASCII.GetBytes(h);
+            s.Write(hb, 0, hb.Length);
+            if (body != null && !head) { s.Write(body, 0, body.Length); }
+        }
+        private void Handle(object o) {
+            TcpClient c = (TcpClient)o;
+            try {
+                using (c) {
+                    NetworkStream s = c.GetStream();
+                    s.ReadTimeout = 15000;
+                    MemoryStream m = new MemoryStream();
+                    int last4 = 0, b;
+                    while (m.Length < 65536 && (b = s.ReadByte()) >= 0) {
+                        m.WriteByte((byte)b);
+                        last4 = (last4 << 8) | b;
+                        if (last4 == 0x0D0A0D0A) { break; }
+                    }
+                    string head = Encoding.ASCII.GetString(m.ToArray());
+                    string[] first = head.Split(new[] { "\r\n" }, StringSplitOptions.None)[0].Split(' ');
+                    if (first.Length < 2) { Send(s, "400 Bad Request", null, false); return; }
+                    string method = first[0].ToUpperInvariant();
+                    if (method == "CONNECT") { Send(s, "502 Bad Gateway", null, false); Log("Game asked for a secure (https) address, which can't be served: " + first[1]); return; }
+                    Uri u;
+                    if (!Uri.TryCreate(first[1], UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")) { Send(s, "400 Bad Request", null, false); return; }
+                    string rel = u.Host + Uri.UnescapeDataString(u.AbsolutePath).Replace('/', '\\');
+                    if (rel.EndsWith("\\")) { rel += "index.html"; }
+                    string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, rel));
+                    if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { Send(s, "403 Forbidden", null, false); return; }
+                    if (!File.Exists(full) && archive.Length > 0) { GetFromArchive(u, full); }
+                    if (File.Exists(full)) {
+                        Send(s, "200 OK", File.ReadAllBytes(full), method == "HEAD");
+                        Interlocked.Increment(ref Served);
+                    } else {
+                        Send(s, "404 Not Found", null, method == "HEAD");
+                        Interlocked.Increment(ref Missing);
+                        Log("Game file not in the archive: " + u.GetLeftPart(UriPartial.Path));
+                    }
+                }
+            } catch (Exception e) { Log("Game file server: " + e.Message); }
+        }
+        private void GetFromArchive(Uri u, string full) {
+            lock (DownloadLock) {
+                if (File.Exists(full)) { return; }
+                string url = archive + "/" + u.Host + u.AbsolutePath;
+                string part = full + ".part";
+                try {
+                    HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
+                    r.UserAgent = "Flash-Games-Player";
+                    r.Timeout = 60000;
+                    r.ReadWriteTimeout = 60000;
+                    using (HttpWebResponse resp = (HttpWebResponse)r.GetResponse())
+                    using (Stream rs = resp.GetResponseStream()) {
+                        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full));
+                        using (FileStream fs = File.Create(part)) { rs.CopyTo(fs); }
+                    }
+                    File.Move(part, full);
+                    Interlocked.Increment(ref Downloaded);
+                    Log("Got game file from the archive: " + u.GetLeftPart(UriPartial.Path));
+                } catch (Exception) {
+                    try { if (File.Exists(part)) { File.Delete(part); } } catch (Exception) { }
+                }
+            }
         }
     }
 
@@ -1038,7 +1143,7 @@ Ruffle runs each game in its own window. Its menu bar (unless you hide it in Set
 WHERE TO GET GAMES
 No games yet? The Flashpoint Archive (https://flashpointarchive.org) is a free, volunteer-run archive of old web games, with many thousands of Flash games.
 Import from the Flashpoint Archive (in Add..., or on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
-A few games load other files from their old web site; these are marked "may not work". Ruffle is told each imported game's old web address, so games that check where they're running still start. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
+Imported games are played from their old web address, as on the Flashpoint launcher: while one plays, this app hands Ruffle the game's files from its folder, so games that check which site they're on still start. Some games get the rest of their files from the archive the first time you play them (be online then); they're kept in the game's folder for next time. Keep this app open while a Flashpoint game plays. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
 The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. Find games... (in Add...) opens the archive's website; From: Flashpoint Archive in a game's details opens its page there.
 THE LIBRARY
 All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first. Type on the left shows just one kind of game, with how many there are. Search finds games by name or file name; Clear (or Esc) empties it. Sort by name, most played or newest added.
@@ -1416,13 +1521,31 @@ STYLES
     return [bool]$script:GetRuffle.Done
 }
 
-function Start-Game([FlashGames.Game]$Game) {
-    if (-not $Game) { return }
+function Get-FlashpointRoot([FlashGames.Game]$Game) {
+    <# The folder a Flashpoint game was unpacked into (its files sit in <folder>\<web site>\<path>), or '' for your own games. #>
+    if (-not $Game.FlashpointId -or -not $Game.LaunchUrl) { return '' }
+    $rel = Get-LaunchPath $Game.LaunchUrl
+    if (-not $rel -or -not $Game.Path.EndsWith("\$rel", [StringComparison]::OrdinalIgnoreCase)) { return '' }
+    return $Game.Path.Substring(0, $Game.Path.Length - $rel.Length - 1)
+}
+
+function Stop-GameServer {
+    <# Stops the file servers of Flashpoint games that have finished. With -All, every one (the app is closing). #>
+    param([switch]$All)
+    foreach ($s in @($script:Servers)) {
+        $done = $true
+        try { $done = $s.Process.HasExited } catch { Write-Verbose 'gone' }
+        if ($All -or $done) { $s.Server.Stop(); $script:Servers.Remove($s) }
+    }
+}
+
+function Start-Game([FlashGames.Game]$Game) {    if (-not $Game) { return }
     if (-not [IO.File]::Exists($Game.Path)) {
         $Game.Missing = $true
         [void](Show-AppMessage "$($Game.Name) can't be played: its file has gone.`n`n$($Game.Path)`n`nIf it was moved, add it again from its new place (and remove this one from the library).")
         return
     }
+    Stop-GameServer
     $exe = Find-Ruffle
     if (-not $exe) {
         if (-not (Show-RuffleMissing)) { return }
@@ -1430,13 +1553,28 @@ function Start-Game([FlashGames.Game]$Game) {
         if (-not $exe) { return }
     }
     $list = @(Get-RuffleArgument $Game) + @($Game.Path)
+    $server = $null
+    $root = Get-FlashpointRoot $Game
+    if ($root -and (Test-RuffleOption '--proxy')) {
+        # A Flashpoint game: start it from its old web address, with its files served from its folder
+        # (and, if it needs more, from the archive's copy of the old site). See FlashGames.GameServer.
+        try {
+            $server = [FlashGames.GameServer]::Start($root, $script:FpLegacyUrl, $script:LogPath)
+            $list = @('--proxy', "http://127.0.0.1:$($server.Port)") + @(Get-RuffleArgument) + @($Game.LaunchUrl)
+        } catch {
+            Write-AppLog "Game file server: $($_.Exception.Message)"
+            $server = $null
+        }
+    }
     $argText = ($list | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
     try {
         $si = New-Object Diagnostics.ProcessStartInfo $exe, $argText
         $si.UseShellExecute = $false
         $si.WorkingDirectory = Split-Path -Parent $Game.Path   # games that load files beside them find them
-        [void][Diagnostics.Process]::Start($si)
+        $proc = [Diagnostics.Process]::Start($si)
+        if ($server) { [void]$script:Servers.Add([pscustomobject]@{ Server = $server; Process = $proc; Name = $Game.Name }) }
     } catch {
+        if ($server) { $server.Stop() }
         Write-AppLog "Play $($Game.Path): $($_.Exception.Message)"
         [void](Show-AppMessage "Ruffle couldn't be started:`n`n$($_.Exception.Message)`n`n$exe")
         return
@@ -1619,8 +1757,10 @@ $script:FpSearchUrl = 'https://flashpointarchive.org/search'
 $script:FpGameUrl   = 'https://ooooooooo.ooo/?id='
 $script:FpViewUrl   = 'https://flashpointarchive.org/view?id='
 $script:FpLogoUrl   = 'https://infinity.unstable.life/images/Logos/'
+$script:FpLegacyUrl = 'https://infinity.unstable.life/Flashpoint/Legacy/htdocs'   # the archive's copy of old web sites
+$script:Servers = New-Object Collections.ArrayList   # file servers of Flashpoint games being played
 if ($env:FGP_FP_BASE) {   # tests: a stand-in for all three sites
-    $script:FpSearchUrl = "$env:FGP_FP_BASE/search"; $script:FpGameUrl = "$env:FGP_FP_BASE/game?id="; $script:FpLogoUrl = "$env:FGP_FP_BASE/images/Logos/"
+    $script:FpSearchUrl = "$env:FGP_FP_BASE/search"; $script:FpGameUrl = "$env:FGP_FP_BASE/game?id="; $script:FpLegacyUrl = "$env:FGP_FP_BASE/htdocs"; $script:FpLogoUrl = "$env:FGP_FP_BASE/images/Logos/"
 }
 
 function Get-ImportDir {
@@ -1825,7 +1965,7 @@ STYLES
             $msg = "Imported $(Format-Count $s.Added 'game')."
             if ($s.Failed) { $msg += " $(Format-Count $s.Failed 'game') couldn't be imported (see the list)." }
             if ($s.Stop) { $msg = "Stopped. $msg" }
-            if ($s.Maybe) { $msg += ' Games marked "may not work" load other files from the web; try them.' }
+            if ($s.Maybe) { $msg += ' Some get the rest of their files from the archive the first time you play them, so be online then.' }
             & $s.Status $msg $(if ($s.Failed) { 'Warn' } else { 'Good' })
             Set-Status $msg
             & $s.UpdateTicks
@@ -1869,7 +2009,7 @@ STYLES
         $s.Added++
         $s.Item.Have = $true; $s.Item.Ticked = $false
         $others = @(Get-ChildItem -LiteralPath $s.Target -Recurse -File -ErrorAction SilentlyContinue).Count
-        if ($s.Legacy) { $s.Item.Status = 'Added (may not work: it may need other files from the web)'; $s.Maybe = $true }
+        if ($s.Legacy) { $s.Item.Status = 'Added (gets the rest of its files from the archive when first played)'; $s.Maybe = $true }
         else { $s.Item.Status = if ($others -gt 1) { "Added (with $($others - 1) more of its files)" } else { 'Added' } }
         Write-AppLog "Imported from Flashpoint: $($g.Name) ($($s.Item.Id)) to $($s.Swf)"
         & $s.Next
@@ -2771,6 +2911,13 @@ try {
             }
         })
     $window.Add_Closing({
+            param($win, $e)
+            Stop-GameServer
+            if ($script:Servers.Count) {
+                $names = (@($script:Servers | ForEach-Object Name | Select-Object -Unique) -join ', ')
+                if (-not (Show-AppMessage -Text "$names is still being played. Games from the Flashpoint Archive get their files through this app, so they may stop working if it closes.`n`nClose anyway?" -YesText 'Close' -NoText 'Keep it open')) { $e.Cancel = $true; return }
+            }
+            Stop-GameServer -All
             try { Save-GameName } catch { Write-Verbose 'name' }
             $b = $script:Window.RestoreBounds
             if ($b.Width -gt 0 -and $b.Height -gt 0) {
