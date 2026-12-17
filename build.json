@@ -1,0 +1,21 @@
+{
+  "AppName": "Flash Games Player",
+  "EntryScript": "src\\Flash-Games-Player.ps1",
+  "Icon": "assets\\Flash-Games-Player.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for keeping a library of Flash games and playing them with Ruffle",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "Flash-Games-Player.ps1": "src\\Flash-Games-Player.ps1",
+      "New-FlashGamesPlayerShortcut.ps1": "src\\New-FlashGamesPlayerShortcut.ps1",
+      "Flash Games Player.cmd": "release\\Flash Games Player.cmd",
+      "assets\\Flash-Games-Player.ico": "assets\\Flash-Games-Player.ico",
+      "assets\\Flash-Games-Player.png": "assets\\Flash-Games-Player.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE"
+    },
+    "Shortcut": "New-FlashGamesPlayerShortcut.ps1"
+  }
+}
