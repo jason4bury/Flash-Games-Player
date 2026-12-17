@@ -16,4 +16,5 @@ First release.
 - Details of the game picked: name, type, star, play count, last played, file and size, what the file says (Flash version, stage size, frame rate), Set picture, Remove picture, Open folder, Remove from library (the file is never touched).
 - Play in Ruffle, counting plays. Get or update Ruffle: the newest Windows build from Ruffle's GitHub releases (the newest nightly when there's no full release with one) into `%LOCALAPPDATA%\Flash Games Player\Ruffle`, or browse to your own `ruffle.exe`.
 - Playing options passed to Ruffle when it has them: full screen, hide its menu bar, scale, quality and volume.
+- Where to get games: Add... > Find games... and a link on the empty library open the Flashpoint Archive website (flashpointarchive.org); Help and the README explain downloading .swf files and adding them.
 - Settings (stays open after Save), light, dark or the same as Windows, slim scroll bars, keyboard keys, Help (F1), About, and the window's size and place remembered.

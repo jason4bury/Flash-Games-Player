@@ -37,6 +37,7 @@ $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Flash-Games-Player'
 $script:IsPrivate   = $false   # private tools keep their data in <project>\Data, inside the vault
 $script:AppId       = 'jason4bury.Flash-Games-Player'   # taskbar ID; the shortcut made by New-FlashGamesPlayerShortcut.ps1 uses the same one
+$script:FlashpointUrl = 'https://flashpointarchive.org'   # where to find old Flash games (a link only; nothing is downloaded from it)
 $script:RuffleApi   = if ($env:FGP_RUFFLE_API) { $env:FGP_RUFFLE_API } else { 'https://api.github.com/repos/ruffle-rs/ruffle' }
 
 # The app's one colour, fixed at build time (no colour setting in the app). Change it here only:
@@ -1008,6 +1009,10 @@ RUFFLE
 Play needs Ruffle. If it isn't on this PC, the app offers Get Ruffle: it downloads the newest Windows build from Ruffle's own GitHub releases (about 20 MB) into %LOCALAPPDATA%\Flash Games Player\Ruffle. Nothing is installed and no Windows settings change. If you already have Ruffle, press Browse... and pick your ruffle.exe instead. Settings has Get or update Ruffle to check for a newer one; the bottom bar shows which Ruffle is used.
 Ruffle runs each game in its own window. Its menu bar (unless you hide it in Settings) has full screen, volume and more. Some newer games (ActionScript 3) may not work yet in Ruffle: it gets better every month, so updating Ruffle can help.
 
+WHERE TO GET GAMES
+No games yet? The Flashpoint Archive (https://flashpointarchive.org) keeps old Flash games. Add... has Find games..., which opens its website in your web browser (so does the link on the empty library). Download the .swf files of the games you want, then use Add... to put them in your library.
+Flashpoint's own launcher and downloads are separate from this app, and some of its games come in other formats: only .swf files play here. The app only opens the website; it never downloads games itself.
+
 THE LIBRARY
 All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first. Type on the left shows just one kind of game, with how many there are. Search finds games by name or file name; Clear (or Esc) empties it. Sort by name, most played or newest added.
 Each tile shows the game's picture: a picture with the same name beside the game (Moon Miner.swf and Moon Miner.png or .jpg), or one you set with Set picture... (the app keeps a copy). Games with no picture get the lime play tile.
@@ -1562,6 +1567,12 @@ function Set-GamePicture([FlashGames.Game]$Game) {
     Set-Status "New picture for $($Game.Name)."
 }
 
+function Open-Flashpoint {
+    <# The Flashpoint Archive website, in the web browser. #>
+    try { Start-Process $script:FlashpointUrl; Set-Status "Opened $script:FlashpointUrl in your web browser." }
+    catch { Set-Status "Couldn't open $($script:FlashpointUrl): $($_.Exception.Message)" 'Bad' }
+}
+
 function Format-Count([int]$N, [string]$Word) { if ($N -eq 1) { return "1 $Word" } return "$N $($Word)s" }
 #endregion LIBRARY
 
@@ -1948,6 +1959,7 @@ STYLES
             <Button x:Name="BtnEmptyFolder" Content="Add a folder of games..." Style="{StaticResource Accent}"/>
             <Button x:Name="BtnEmptyFiles" Content="Add game files..." Margin="0"/>
           </StackPanel>
+          <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{Soft}" Margin="0,22,0,0">No games yet? Find free Flash games at <Hyperlink x:Name="LnkFlashpoint" Foreground="{Accent}">Flashpoint Archive</Hyperlink>.</TextBlock>
         </StackPanel>
         <TextBlock x:Name="TxtNoMatch" Visibility="Collapsed" Foreground="{Soft}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"/>
       </Grid>
@@ -2169,7 +2181,7 @@ try {
     $ui = @{}
     foreach ($n in 'BtnAdd', 'BtnPlay', 'BtnSettings', 'BtnHelp', 'BtnAbout', 'ImgLogo', 'TabAll', 'TabFav', 'TabRecent', 'TxtKeys', 'TxtCount', 'DotRuffle', 'TxtRuffle', 'BtnGetRuffle', 'TxtStatus',
         'Details', 'TxtNoPick', 'DetailsBody', 'DetPic', 'BtnStar', 'TxtStar', 'TxtName', 'CmbType', 'TxtFile', 'TxtSwf', 'TxtFolder', 'BtnPlay2', 'BtnPicture', 'BtnNoPicture', 'BtnFolder', 'BtnRemove',
-        'BtnClearSearch', 'TxtSearch', 'TxtSearchHint', 'LstTypes', 'CmbSort', 'TxtShowing', 'LstGames', 'PnlEmpty', 'BtnEmptyFolder', 'BtnEmptyFiles', 'TxtNoMatch') { $ui[$n] = $window.FindName($n) }
+        'LnkFlashpoint', 'BtnClearSearch', 'TxtSearch', 'TxtSearchHint', 'LstTypes', 'CmbSort', 'TxtShowing', 'LstGames', 'PnlEmpty', 'BtnEmptyFolder', 'BtnEmptyFiles', 'TxtNoMatch') { $ui[$n] = $window.FindName($n) }
     $script:UI = $ui
     $ui.ImgLogo.Source = Get-AssetImage 'Flash-Games-Player.png'
 
@@ -2262,11 +2274,13 @@ try {
             [void]$cm.Items.Add((New-MenuEntry 'Add a folder of games...' { Invoke-Safely { Add-GamesFolder } }))
             [void]$cm.Items.Add((New-MenuEntry 'Add game files (.swf)...' { Invoke-Safely { Add-GameFiles } }))
             [void]$cm.Items.Add((New-Object Windows.Controls.Separator))
+            [void]$cm.Items.Add((New-MenuEntry 'Find games... (Flashpoint Archive website)' { Open-Flashpoint }))
             [void]$cm.Items.Add((New-MenuEntry 'Look for new games in my folders' { Invoke-Safely { $n = Invoke-Scan; Update-Types; Update-View; Set-Status $(if ($n) { "Found $(Format-Count $n 'new game')." } else { 'No new games found.' }) } } (@($script:Settings.Folders).Count -gt 0)))
             $cm.PlacementTarget = $script:UI.BtnAdd
             $cm.Placement = 'Bottom'
             $cm.IsOpen = $true
         })
+    $ui.LnkFlashpoint.Add_Click({ Open-Flashpoint })
     $ui.BtnEmptyFolder.Add_Click({ Invoke-Safely { Add-GamesFolder } })
     $ui.BtnEmptyFiles.Add_Click({ Invoke-Safely { Add-GameFiles } })
     $ui.BtnSettings.Add_Click({ Invoke-Safely { Show-Settings } })

@@ -32,12 +32,16 @@ Flash Games Player is a PowerShell/WPF tool for the Flash games (`.swf` files) y
 
 *The games and pictures in the screenshots are made up for the screenshots.*
 
+### Where to get games
+
+No games yet? The [Flashpoint Archive](https://flashpointarchive.org/) keeps old Flash games. Download the `.swf` files of the games you want, then use **Add...** to put them in your library. **Add... > Find games...** (and the link on the empty library) opens the website for you. Flashpoint's own launcher and downloads are separate from this app, and some of its games come in other formats: only `.swf` files play here.
+
 ## 📋 Requirements
 
 - Windows 10 or 11.
 - Windows PowerShell 5.1 (built into Windows) with .NET Framework 4.7.2 or later.
 - [Ruffle](https://ruffle.rs) desktop for Windows to play the games. The app can get it for you (about 20 MB, from GitHub), or use one you have.
-- Your own Flash games (`.swf` files).
+- Your own Flash games (`.swf` files), for example from the [Flashpoint Archive](https://flashpointarchive.org/).
 
 ## 📦 Installation
 
