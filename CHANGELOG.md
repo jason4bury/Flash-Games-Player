@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-25
+### Changed
+- **Help** now names every button: Import from Flashpoint..., Untick all, Remove picture, Add folder... and Rescan now.
+
 ## [1.00] - 2026-12-17
 First release.
 

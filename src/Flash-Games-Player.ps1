@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Flash Games Player v<version>".
 $script:AppName     = 'Flash Games Player'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = 'PowerShell/WPF tool for keeping a library of Flash games and playing them with Ruffle'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Flash-Games-Player'
@@ -1142,13 +1142,13 @@ Ruffle runs each game in its own window. Its menu bar (unless you hide it in Set
 
 WHERE TO GET GAMES
 No games yet? The Flashpoint Archive (https://flashpointarchive.org) is a free, volunteer-run archive of old web games, with many thousands of Flash games.
-Import from the Flashpoint Archive (in Add..., or on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
+Import from the Flashpoint Archive (in Add..., or Import from Flashpoint... on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. Untick all takes every tick off. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
 To save imported games somewhere else, use Settings > Games from the Flashpoint Archive (or Change... in the import window); Open shows the folder and the cross goes back to Documents\Flash Games. When you change it you're asked whether to move the games already imported: each game's folder moves as it is and the library follows. Games you added from your own folders are never moved.
 Imported games are played from their old web address, as on the Flashpoint launcher: while one plays, this app hands Ruffle the game's files from its folder, so games that check which site they're on still start. Some games get the rest of their files from the archive the first time you play them (be online then); they're kept in the game's folder for next time. Keep this app open while a Flashpoint game plays. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
 The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. Find games... (in Add...) opens the archive's website; From: Flashpoint Archive in a game's details opens its page there.
 THE LIBRARY
 All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first. Type on the left shows just one kind of game, with how many there are. Search finds games by name or file name; Clear (or Esc) empties it. Sort by name, most played or newest added.
-Each tile shows the game's picture: a picture with the same name beside the game (Moon Miner.swf and Moon Miner.png or .jpg), or one you set with Set picture... (the app keeps a copy). Games with no picture get the lime play tile.
+Each tile shows the game's picture: a picture with the same name beside the game (Moon Miner.swf and Moon Miner.png or .jpg), or one you set with Set picture... (the app keeps a copy). Remove picture (in the details, or on the right-click menu) takes away the app's copy, and the tile goes back to the picture beside the game, if there is one. Games with no picture get the lime play tile.
 
 A GAME'S DETAILS
 Pick a game to see its details at the bottom: change its name (press Enter), its type, give it a star, see how many times it has been played and when, the file and its size, and what the file says about itself (Flash version, size and speed). Open folder shows the file in File Explorer. Right-click a tile for the same things.
@@ -1156,7 +1156,7 @@ Types are guessed from the game's name when it's added (Other when nothing fits)
 Remove from library takes a game out of the list; the file isn't touched, and a rescan won't put it back (add the file again with Add game files if you change your mind). A game whose file has gone is shown faded with File missing.
 
 SETTINGS
-Games folders: add or remove folders (removing one takes its games out of the library, never the files) and rescan them for new games; these count straight away. The app also looks for new games each time it starts.
+Games folders: Add folder... and Remove folder add or take away folders (removing one takes its games out of the library, never the files), and Rescan now looks in them again for new games; these count straight away. The app also looks for new games each time it starts.
 Ruffle: which ruffle.exe to use, Browse..., and Get or update Ruffle.
 Playing: start games full screen, hide Ruffle's menu bar, how the game fills the window (scale), quality and volume. Options the Ruffle in use doesn't have are left out.
 Look: Light, Dark or the same as Windows (used from the next start). Settings stays open after Save; Close shuts it.
