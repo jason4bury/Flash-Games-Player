@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Flash Games Player v<version>".
 $script:AppName     = 'Flash Games Player'
-$script:AppVersion  = '1.01'
+$script:AppVersion  = '1.02'
 $script:Description = 'PowerShell/WPF tool for keeping a library of Flash games and playing them with Ruffle'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Flash-Games-Player'
@@ -321,7 +321,7 @@ namespace FlashGames {
                     string sig = Encoding.ASCII.GetString(h, 0, 3);
                     return sig == "FWS" || sig == "CWS" || sig == "ZWS";
                 }
-            } catch (Exception) { return false; }
+            } catch (Exception) { return false; /* can't be opened: not counted as a Flash game */ }
         }
         // "Flash 9 - 550 x 400 - 24 frames a second", "" if it can't be read, or "Not a Flash file".
         public static string Describe(string path) {
@@ -356,7 +356,7 @@ namespace FlashGames {
                     if (fps > 0 && fps < 200) { s += " · " + Math.Round(fps, 1) + " frames a second"; }
                     return s;
                 }
-            } catch (Exception) { return ""; }
+            } catch (Exception) { return ""; /* an odd header: no details shown */ }
         }
     }
 
@@ -385,15 +385,15 @@ namespace FlashGames {
             th.Start();
             return g;
         }
-        public void Stop() { try { listener.Stop(); } catch (Exception) { } }
+        public void Stop() { try { listener.Stop(); } catch (Exception) { /* already stopped */ } }
         private void Log(string text) {
             if (string.IsNullOrEmpty(logPath)) { return; }
-            lock (LogLock) { try { File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + Environment.NewLine); } catch (Exception) { } }
+            lock (LogLock) { try { File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + Environment.NewLine); } catch (Exception) { /* the log itself can't be written: nothing more to do */ } }
         }
         private void Loop() {
             while (true) {
                 TcpClient c;
-                try { c = listener.AcceptTcpClient(); } catch (Exception) { return; }
+                try { c = listener.AcceptTcpClient(); } catch (Exception) { return; /* the server was stopped */ }
                 ThreadPool.QueueUserWorkItem(Handle, c);
             }
         }
@@ -457,8 +457,8 @@ namespace FlashGames {
                     File.Move(part, full);
                     Interlocked.Increment(ref Downloaded);
                     Log("Got game file from the archive: " + u.GetLeftPart(UriPartial.Path));
-                } catch (Exception) {
-                    try { if (File.Exists(part)) { File.Delete(part); } } catch (Exception) { }
+                } catch (Exception e) { Log("Couldn't get game file from the archive: " + u.GetLeftPart(UriPartial.Path) + " (" + e.Message + ")");
+                    try { if (File.Exists(part)) { File.Delete(part); } } catch (Exception) { /* best effort: a part file left behind is replaced next time */ }
                 }
             }
         }
@@ -535,7 +535,7 @@ function ConvertTo-Image([byte[]]$Bytes, [int]$Width = 0) {
         if ($Width -gt 0) { $img.DecodePixelWidth = $Width }
         $img.EndInit(); $img.Freeze()
         return $img
-    } catch { return $null }
+    } catch { return $null }   # a picture that can't be read: none shown
 }
 
 function Get-AssetImage {
@@ -631,7 +631,7 @@ function Import-Library {
 
 function ConvertTo-Date($Value) {
     if (-not $Value) { return [datetime]::MinValue }
-    try { return [datetime]::ParseExact([string]$Value, 's', [Globalization.CultureInfo]::InvariantCulture) } catch { return [datetime]::MinValue }
+    try { return [datetime]::ParseExact([string]$Value, 's', [Globalization.CultureInfo]::InvariantCulture) } catch { return [datetime]::MinValue }   # not a saved date: treated as never
 }
 
 function Save-Library {
@@ -711,7 +711,7 @@ function Test-DarkLook {
         'Light' { return $false }
         default {
             try { return ([int](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -eq 0) }
-            catch { return $false }
+            catch { return $false }   # no Windows look setting to read: use the light look
         }
     }
 }
@@ -1265,7 +1265,7 @@ function Get-RuffleInfo {
         $v = (Invoke-RuffleText $exe '--version').Trim()
         if ($v) { $ver = (($v -split '\s+')[-1]) }
     }
-    if (-not $ver) { try { $ver = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion } catch { $ver = '' } }
+    if (-not $ver) { try { $ver = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion } catch { $ver = '' <# no version in the file #> } }
     $script:RuffleInfo = [pscustomobject]@{ Path = $exe; Version = [string]$ver; Help = (Invoke-RuffleText $exe '--help'); Stamp = $stamp; Own = ($exe -like "$script:OwnRuffleDir\*") }
     return $script:RuffleInfo
 }
@@ -1348,7 +1348,7 @@ function Install-Ruffle([string]$Zip, [string]$Tag) {
         if ($top -ne $new) { $new = $top }   # the zip had a folder inside it
         if (Test-Path -LiteralPath $script:OwnRuffleDir) {
             try { Rename-Item -LiteralPath $script:OwnRuffleDir -NewName 'Ruffle.old' }
-            catch { return "the old Ruffle is still in use. Close any Ruffle windows (games) and try again" }
+            catch { Write-AppLog "Couldn't move the old Ruffle aside: $($_.Exception.Message)"; return "the old Ruffle is still in use. Close any Ruffle windows (games) and try again" }
         }
         Move-Item -LiteralPath $new -Destination $script:OwnRuffleDir
         Set-Content -LiteralPath (Join-Path $script:OwnRuffleDir 'version.txt') -Value $Tag -Encoding UTF8
@@ -1603,7 +1603,7 @@ function Add-GameFile([string]$Path, [string]$Folder = '') {
     $o.Name = Get-NiceName $Path
     $o.Type = Get-GuessedType $o.Name
     $o.Added = Get-Date
-    try { $o.Size = ([IO.FileInfo]$Path).Length } catch { $o.Size = 0 }
+    try { $o.Size = ([IO.FileInfo]$Path).Length } catch { $o.Size = 0 }   # size unknown: shown as 0
     Update-GameImage $o
     [void]$script:Games.Add($o)
     return $o
@@ -1822,7 +1822,7 @@ function Get-LaunchPath([string]$Launch) {
         $u = [Uri]$Launch
         $p = [Uri]::UnescapeDataString($u.AbsolutePath).TrimStart('/') -replace '/', '\'
         return (Join-Path $u.Host $p)
-    } catch { return '' }
+    } catch { return '' }   # not a launch address: no file
 }
 
 function Expand-FpZip([string]$Zip, [string]$Target) {
@@ -2001,7 +2001,7 @@ STYLES
         $g.Developer = $i.Developer; $g.Year = $i.Year; $g.Description = $i.Description
         $g.FlashpointId = $s.Item.Id; $g.LaunchUrl = $i.Launch
         $g.Added = Get-Date
-        try { $g.Size = ([IO.FileInfo]$s.Swf).Length } catch { $g.Size = 0 }
+        try { $g.Size = ([IO.FileInfo]$s.Swf).Length } catch { $g.Size = 0 }   # size unknown: shown as 0
         $pic = "$($s.GameId).png"
         if ([IO.File]::Exists((Join-Path $script:PicturesDir $pic)) -and (ConvertTo-Image ([IO.File]::ReadAllBytes((Join-Path $script:PicturesDir $pic))) 32)) { $g.Picture = $pic }
         Update-GameImage $g
@@ -2174,7 +2174,7 @@ function Move-ImportedGame([string]$From, [string]$To, [Windows.Window]$Owner) {
     $groups = @{}
     foreach ($g in $script:Games) {
         if (-not $g.FlashpointId) { continue }
-        try { $full = [IO.Path]::GetFullPath($g.Path) } catch { continue }
+        try { $full = [IO.Path]::GetFullPath($g.Path) } catch { continue }   # a path Windows can't use: that game is left where it is
         if (-not $full.StartsWith("$from\", [StringComparison]::OrdinalIgnoreCase)) { continue }
         $g.Path = $full
         $top = $full.Substring($from.Length + 1).Split('\')[0]
