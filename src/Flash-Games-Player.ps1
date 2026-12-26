@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Flash Games Player v<version>".
 $script:AppName     = 'Flash Games Player'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for keeping a library of Flash games and playing them with Ruffle'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Flash-Games-Player'
@@ -724,12 +724,12 @@ function Get-Mix([string]$A, [string]$B, [double]$Part) {
     return '#{0:X2}{1:X2}{2:X2}' -f (& $m $ca.R $cb.R), (& $m $ca.G $cb.G), (& $m $ca.B $cb.B)
 }
 $script:Palette = if ($script:Dark) {
-    @{ Page = '#121612'; Card = '#1A1F1A'; Line = '#2D352C'; Ink = '#E8ECE6'; Soft = '#A0AA9C'; AccentInk = '#0F1A05'
+    @{ Page = '#121612'; Card = '#1A1F1A'; Line = '#2D352C'; ScrollThumb = '#2D352C'; Ink = '#E8ECE6'; Soft = '#A0AA9C'; AccentInk = '#0F1A05'
        Field = '#0F130F'; Good = '#7CC134'; Warn = '#E8A93E'; Bad = '#F07178'; Shade = '#0C0F0C'; Star = '#F5C542'
        Accent = $script:DarkAccent; Fill = $script:DarkFill; Lime = $script:AccentColour; LimeTop = '#76B436'
        Select = (Get-Mix $script:DarkFill '#1A1F1A' 0.30); Hover = (Get-Mix $script:DarkFill '#1A1F1A' 0.14); Band = (Get-Mix $script:DarkFill '#121612' 0.12) }
 } else {
-    @{ Page = '#F3F5F0'; Card = '#FFFFFF'; Line = '#D6DCD0'; Ink = '#171C14'; Soft = '#56604F'; AccentInk = '#FFFFFF'
+    @{ Page = '#F3F5F0'; Card = '#FFFFFF'; Line = '#D6DCD0'; ScrollThumb = '#848D7D'; Ink = '#171C14'; Soft = '#56604F'; AccentInk = '#FFFFFF'
        Field = '#FFFFFF'; Good = '#2E7D1E'; Warn = '#9A5B00'; Bad = '#B3261E'; Shade = '#E4E9DE'; Star = '#D99A00'
        Accent = $script:LightAccent; Fill = $script:FillColour; Lime = $script:AccentColour; LimeTop = '#76B436'
        Select = (Get-Mix $script:AccentColour '#FFFFFF' 0.20); Hover = (Get-Mix $script:AccentColour '#FFFFFF' 0.08); Band = (Get-Mix $script:AccentColour '#FFFFFF' 0.08) }
@@ -831,7 +831,7 @@ $script:Styles = @'
     </Style>
     <Style x:Key="BuThumb" TargetType="Thumb">
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
-        <Border x:Name="T" CornerRadius="4" Background="{Line}"/>
+        <Border x:Name="T" CornerRadius="4" Background="{ScrollThumb}"/>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="{Soft}"/></Trigger>
           <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="{Accent}"/></Trigger>
