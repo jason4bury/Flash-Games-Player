@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Flash Games Player v<version>".
 $script:AppName     = 'Flash Games Player'
-$script:AppVersion  = '1.03'
+$script:AppVersion  = '1.04'
 $script:Description = 'PowerShell/WPF tool for keeping a library of Flash games and playing them with Ruffle'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Flash-Games-Player'
@@ -1130,73 +1130,140 @@ function Show-About {
 #  Help
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
-WHAT IT DOES
+=== Getting started
+## What it does
 Flash Games Player keeps your Flash games (.swf files) in one tidy library with pictures, types and favourites, and plays them in Ruffle, the free Flash Player emulator. Flash itself was switched off in 2020; Ruffle plays most of the old games safely on today's Windows. No games come with the app: it plays the ones you already have.
-
-GETTING STARTED
+## Getting started
 The first time, the library is empty: the app never picks a folder for you. Press Add... and choose Add a folder of games (every .swf file in it, and in the folders inside it, goes in the library) or Add game files (just the ones you pick). Then pick a game and press Play, or double-click it.
-
-RUFFLE
-Play needs Ruffle. If it isn't on this PC, the app offers Get Ruffle: it downloads the newest Windows build from Ruffle's own GitHub releases (about 20 MB) into %LOCALAPPDATA%\Flash Games Player\Ruffle. Nothing is installed and no Windows settings change. If you already have Ruffle, press Browse... and pick your ruffle.exe instead. Settings has Get or update Ruffle to check for a newer one; the bottom bar shows which Ruffle is used.
+## Ruffle
+Play needs Ruffle. If it isn't on this PC, the app offers Get Ruffle: it downloads the newest Windows build from Ruffle's own GitHub releases (about 20 MB) into %LOCALAPPDATA%\Flash Games Player\Ruffle. Nothing is installed and no Windows settings change.
+- If you already have Ruffle, press Browse... and pick your ruffle.exe instead.
+- Settings has Get or update Ruffle to check for a newer one; the bottom bar shows which Ruffle is used.
 Ruffle runs each game in its own window. Its menu bar (unless you hide it in Settings) has full screen, volume and more. Some newer games (ActionScript 3) may not work yet in Ruffle: it gets better every month, so updating Ruffle can help.
 
-WHERE TO GET GAMES
+=== Getting games
+## Where to get games
 No games yet? The Flashpoint Archive (https://flashpointarchive.org) is a free, volunteer-run archive of old web games, with many thousands of Flash games.
-Import from the Flashpoint Archive (in Add..., or Import from Flashpoint... on the empty library) searches it for Flash games. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones). Tick the games you want and press Import ticked. Untick all takes every tick off. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library. Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
+## Importing from Flashpoint
+Import from the Flashpoint Archive (in Add..., or Import from Flashpoint... on the empty library) searches it for Flash games.
+1. Type a game's name, a maker or a kind of game and press Search (More results shows the next ones).
+2. Tick the games you want and press Import ticked. Untick all takes every tick off.
+3. One at a time, each game is downloaded from the archive into its own folder (Documents\Flash Games unless you choose another with Change...), with all of its files kept where the game expects them, gets its picture, name, maker, year and a type from its tags, and goes in your library.
+Games already in your library are marked and can't be ticked. Stop ends it after the game being downloaded.
+## Where imported games go
 To save imported games somewhere else, use Settings > Games from the Flashpoint Archive (or Change... in the import window); Open shows the folder and the cross goes back to Documents\Flash Games. When you change it you're asked whether to move the games already imported: each game's folder moves as it is and the library follows. Games you added from your own folders are never moved.
-Imported games are played from their old web address, as on the Flashpoint launcher: while one plays, this app hands Ruffle the game's files from its folder, so games that check which site they're on still start. Some games get the rest of their files from the archive the first time you play them (be online then); they're kept in the game's folder for next time. Keep this app open while a Flashpoint game plays. Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
+## Playing imported games
+Imported games are played from their old web address, as on the Flashpoint launcher: while one plays, this app hands Ruffle the game's files from its folder, so games that check which site they're on still start.
+- Some games get the rest of their files from the archive the first time you play them (be online then); they're kept in the game's folder for next time.
+- Keep this app open while a Flashpoint game plays.
+- Games that aren't Flash, or that don't start from a .swf file, are left out with the reason.
 The games belong to their makers: you download them from the Flashpoint Archive for your own play, and none come with this app. Find games... (in Add...) opens the archive's website; From: Flashpoint Archive in a game's details opens its page there.
-THE LIBRARY
-All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first. Type on the left shows just one kind of game, with how many there are. Search finds games by name or file name; Clear (or Esc) empties it. Sort by name, most played or newest added.
+
+=== The library
+## The library
+- All games shows everything; Favourites the ones with a star; Recent the ones you played, last played first.
+- Type on the left shows just one kind of game, with how many there are.
+- Search finds games by name or file name; Clear (or Esc) empties it.
+- Sort by name, most played or newest added.
+## Pictures
 Each tile shows the game's picture: a picture with the same name beside the game (Moon Miner.swf and Moon Miner.png or .jpg), or one you set with Set picture... (the app keeps a copy). Remove picture (in the details, or on the right-click menu) takes away the app's copy, and the tile goes back to the picture beside the game, if there is one. Games with no picture get the lime play tile.
-
-A GAME'S DETAILS
+## A game's details
 Pick a game to see its details at the bottom: change its name (press Enter), its type, give it a star, see how many times it has been played and when, the file and its size, and what the file says about itself (Flash version, size and speed). Open folder shows the file in File Explorer. Right-click a tile for the same things.
-Types are guessed from the game's name when it's added (Other when nothing fits); change them any time.
-Remove from library takes a game out of the list; the file isn't touched, and a rescan won't put it back (add the file again with Add game files if you change your mind). A game whose file has gone is shown faded with File missing.
+- Types are guessed from the game's name when it's added (Other when nothing fits); change them any time.
+- Remove from library takes a game out of the list; the file isn't touched, and a rescan won't put it back (add the file again with Add game files if you change your mind).
+- A game whose file has gone is shown faded with File missing.
 
-SETTINGS
-Games folders: Add folder... and Remove folder add or take away folders (removing one takes its games out of the library, never the files), and Rescan now looks in them again for new games; these count straight away. The app also looks for new games each time it starts.
-Ruffle: which ruffle.exe to use, Browse..., and Get or update Ruffle.
-Playing: start games full screen, hide Ruffle's menu bar, how the game fills the window (scale), quality and volume. Options the Ruffle in use doesn't have are left out.
-Look: Light, Dark or the same as Windows (used from the next start). Settings stays open after Save; Close shuts it.
-
-KEYBOARD
-Enter: play the game picked. F2: rename it. Delete: remove it from the library. Ctrl+F: search. Esc in the search box: clear it. F1: this Help.
-
-WHERE YOUR THINGS ARE KEPT
+=== More
+## Settings
+- Games folders: Add folder... and Remove folder add or take away folders (removing one takes its games out of the library, never the files), and Rescan now looks in them again for new games; these count straight away. The app also looks for new games each time it starts.
+- Ruffle: which ruffle.exe to use, Browse..., and Get or update Ruffle.
+- Playing: start games full screen, hide Ruffle's menu bar, how the game fills the window (scale), quality and volume. Options the Ruffle in use doesn't have are left out.
+- Look: Light, Dark or the same as Windows (used from the next start).
+Settings stays open after Save; Close shuts it.
+## Keyboard
+- Enter: play the game picked.
+- F2: rename it.
+- Delete: remove it from the library.
+- Ctrl+F: search. Esc in the search box: clear it.
+- F1: this Help.
+## Where your things are kept
 Settings, the library and your pictures are in %APPDATA%\Flash Games Player (settings.json, library.json, pictures). Ruffle, when the app gets it, is in %LOCALAPPDATA%\Flash Games Player\Ruffle. Your games are only read, never changed or moved. Game saves are kept by Ruffle itself, in its own folder.
 '@
 
 function Show-Help {
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. #>
+    param([string]$Topic = 'Getting started', $Owner = $script:Window)
     $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="800" Height="740" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI" FontSize="13.5" Background="{Card}" Foreground="{Ink}">
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{Card}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
   </Window.Resources>
-  <DockPanel Margin="22,18,22,16">
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
     <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
-    <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,10,0"/></ScrollViewer>
+    <Border BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
 '@
-    $w = New-XamlWindow $x $script:Window
+    $w = New-XamlWindow $x $Owner
     $w.Title = "$script:AppName Help"
-    $hostPanel = $w.FindName('HelpHost')
-    $tb = $null
+    $pages = [ordered]@{}
+    $name = ''
     foreach ($line in ($script:HelpText -split "`r?`n")) {
-        $isHead = $line -cmatch '^[A-Z][A-Z0-9 ,:?()'']+$'
-        if ($isHead -or -not $tb) {
-            $tb = New-Object Windows.Controls.TextBlock
-            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 21; $tb.Margin = '0,0,0,6'
-            [void]$hostPanel.Children.Add($tb)
-        } elseif ($tb.Inlines.Count) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
-        $run = New-Object Windows.Documents.Run $line
-        if ($isHead) { $run.FontWeight = 'SemiBold'; $run.Foreground = Get-Brush 'Accent' }
-        $tb.Inlines.Add($run)
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('Accent') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        foreach ($line in $st.Pages[$Page]) {
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.Foreground = Get-Brush 'Accent'; $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.Foreground = Get-Brush 'Accent'; $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
     $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
